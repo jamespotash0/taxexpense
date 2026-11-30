@@ -7,7 +7,7 @@
 
 import { orgTable } from './db';
 import { formatMoney, shortDate } from './format';
-import { categoryLabel, CATEGORY_LABELS } from './categories';
+import { categoryLabel, CATEGORY_LABELS, countsAsSpending } from './categories';
 import { listReceipts } from './receipts';
 
 // ---------------------------------------------------------------------------
@@ -136,6 +136,14 @@ const CATEGORY_ALIASES: Record<string, string[]> = {
   'home office': ['home_office'],
   home_office: ['home_office'],
   personal: ['personal'],
+  contractors: ['contract_labor'],
+  contractor: ['contract_labor'],
+  'contract labor': ['contract_labor'],
+  wages: ['wages'],
+  payroll: ['wages'],
+  draws: ['owner_draw'],
+  draw: ['owner_draw'],
+  "owner's draw": ['owner_draw'],
 };
 
 export interface NormalizedCategory {
@@ -170,7 +178,7 @@ export function normalizeCategory(input: string | null | undefined): NormalizedC
 // Deterministic aggregates (DB) — the source of every number a user sees.
 // ---------------------------------------------------------------------------
 
-type AmountRow = { amount_cents: number | null; deductible_amount_cents: number | null };
+type AmountRow = { amount_cents: number | null; deductible_amount_cents: number | null; category: string | null };
 
 export interface AggregateResult {
   total_cents: number;
@@ -188,7 +196,7 @@ export async function aggregateExpenses(
   const { start, end, label } = resolvePeriod(opts.period);
   const cat = normalizeCategory(opts.category);
 
-  let q = orgTable('receipts', orgId).select('amount_cents, deductible_amount_cents');
+  let q = orgTable('receipts', orgId).select('amount_cents, deductible_amount_cents, category');
   if (start) q = q.gte('transaction_date', start);
   if (end) q = q.lte('transaction_date', end);
   if (cat) q = q.in('category', cat.keys);
@@ -199,14 +207,16 @@ export async function aggregateExpenses(
 
   let total = 0;
   let deductible = 0;
-  for (const r of rows) {
+  // Draws aren't spending unless the user asked about draws specifically (DEC-119).
+  const counted = cat ? rows : rows.filter((r) => countsAsSpending(r.category));
+  for (const r of counted) {
     total += r.amount_cents ?? 0;
     deductible += r.deductible_amount_cents ?? 0;
   }
   return {
     total_cents: total,
     deductible_cents: deductible,
-    count: rows.length,
+    count: counted.length,
     periodLabel: label,
     categoryLabel: cat?.label ?? null,
   };

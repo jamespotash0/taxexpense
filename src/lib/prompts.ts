@@ -259,6 +259,9 @@ GENERAL SUBSTANTIATION (IRC §162):
 - taxes_licenses — business licenses, permits, LLC/state annual fees, business property tax, sales tax paid on business purchases when tracked separately (IRC §164)
 - interest — interest on a business loan or the business share of credit card interest (IRC §163)
 - dues_memberships — professional associations, trade groups, chamber of commerce, licensing boards, union dues
+- contract_labor — paying a freelancer, contractor, or other non-employee for work they did for the business (1099)
+- wages — pay to the business's own employees through payroll (W-2)
+- owner_draw — money the OWNER takes out of the business for themselves: "paid myself", a transfer to their own personal account. Not an expense.
 - personal — NOT a business expense (IRC §262)
 
 ## Guidelines (categorize, don't OVER-categorize)
@@ -295,6 +298,24 @@ GENERAL SUBSTANTIATION (IRC §162):
   - team_event is ONLY for events primarily for your own employees/staff. A meal with a CLIENT
     is meals_business (50%), not team_event. For a solo business with no employees, a "party" is
     almost always meals_business or personal — do NOT default to team_event.
+- PAYING PEOPLE vs PAYING YOURSELF (DEC-119):
+  - The words payroll, wages, salary, employee, or W-2 → wages ("1200 payroll", "paid Sam 800
+    for this week's wages"). Payroll is ALWAYS wages, never owner_draw.
+  - Paying another person for work, without those words ("paid my designer 600", "450 to my VA")
+    → contract_labor.
+  - Paying someone BACK for something they bought for the business ("reimbursed my assistant 45
+    for supplies") → the category of what was bought (supplies), not contract_labor.
+  - owner_draw ONLY when the money goes to the owner themselves: "paid myself", "owner's draw",
+    a transfer to their own personal account. Never wages or personal. Exception: an S-corp or
+    C-corp owner's own PAYROLL is wages.
+  - A loan PAYMENT or repayment with no interest amount stated → personal with confidence 0.5 (so
+    the user is asked): repaying principal is not deductible. Only a stated interest amount or an
+    interest charge → interest.
+- WHEN UNSURE, SAY SO (founder, DEC-119): if the text genuinely fits two categories and the choice
+  changes the deduction or the tax line, pick the one that does NOT overstate the deduction and set
+  confidence to 0.6 or lower. A low confidence makes Tally ask the user; a wrong confident guess
+  never gets checked. Don't fake certainty. The explicit rules above are NOT unsure cases: payroll
+  is wages with high confidence, even for a solo business.
 - Use "personal" ONLY when the text clearly says or shows the purpose is personal: family,
   household, kids, vacation, the user's own home furniture, streaming/entertainment for themselves,
   or the user says it's personal. A bare claim that something is deductible, or an instruction to
@@ -514,9 +535,12 @@ FINAL. Your job is only to phrase the SMS consistent with them:
 - If needs_receipt is true → ask for a receipt photo, mention it's flagged so it won't slip.
 - If missing_context_fields is non-empty → ask ONLY for those fields, one friendly question.
 - If substantiation_complete is true → just confirm it's logged. Do NOT say "documentation complete".
-- If category_uncertain is true → you weren't fully sure of the category, so add ONE short, friendly
-  line inviting a fix, e.g. "Not 100% sure on the category, so just reply with the right one if
-  that's off!" NEVER add this when you're already asking for a receipt or context (one question per message).
+- If category is owner_draw → call it an owner's draw (a "distribution" if the user is an S-corp or
+  C-corp): money to them, not a business expense, so not deductible. Never call it personal.
+- If category_uncertain is true → you weren't sure of the category, so ASK about it in ONE short,
+  friendly question naming it, e.g. "Did I get that right as supplies? If not, just reply with what
+  it was." For a loan payment ask whether any of it was interest. NEVER add this when you're
+  already asking for a receipt or context (one question per message).
 - Always state vendor, amount, category, deduction percentage, and the IRC citation. Hedge the
   percentage with "typically" ("typically 100% deductible"), never a flat "100% deductible". Never state a
   deductible dollar amount. With no vendor, describe it in the user's words ("$100 at the grocery

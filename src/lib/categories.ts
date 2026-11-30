@@ -26,6 +26,10 @@ export const CATEGORY_LABELS: Record<string, string> = {
   interest: 'Business Interest',
   dues_memberships: 'Dues & Memberships',
   health_insurance: 'Health Insurance (Self-Employed)',
+  contract_labor: 'Contract Labor',
+  wages: 'Wages',
+  // Money the owner takes out for themselves: not an expense, not spending (DEC-119).
+  owner_draw: "Owner's Draw",
   // Controlled catch-all (IRC §162). NOT offered to the LLM in the categorization prompt — it
   // exists ONLY as the drift fallback in canonicalizeCategory(), so an invented/unknown category
   // lands in ONE deliberate bucket instead of leaking as a one-off column. DEC-065.
@@ -109,9 +113,17 @@ export const QBO_ACCOUNTS: Record<string, string> = {
   dues_memberships: 'Dues & Subscriptions',
   // Not a Schedule C line: self-employed health insurance goes on Schedule 1 (IRC §162(l)).
   health_insurance: 'Health Insurance (Owner)',
+  contract_labor: 'Contract Labor',
+  wages: 'Payroll Expenses',
+  owner_draw: "Owner's Draw",
   other_business: 'Other Business Expenses',
   personal: 'Owner Draw',
 };
+
+/** False for transfers to the owner (DEC-119): listed and exported, but not counted as spending. */
+export function countsAsSpending(category: string | null): boolean {
+  return category !== 'owner_draw';
+}
 
 export function qboAccount(category: string | null): string {
   if (!category) return 'Uncategorized Expense';

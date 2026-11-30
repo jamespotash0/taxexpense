@@ -26,7 +26,8 @@ function seededCategories(): Set<string> {
     if (!sql.includes('substantiation_rules')) continue;
     // VALUES rows look like:  ('meals_business', '274', 'strict', ...) — the category is the
     // first single-quoted token of a row that's immediately followed by an IRC-section string.
-    for (const m of sql.matchAll(/\(\s*'([a-z_]+)'\s*,\s*'[^']*'\s*,\s*'(?:strict|general)'/g)) {
+    // (owner_draw has no section: NULL.)
+    for (const m of sql.matchAll(/\(\s*'([a-z_]+)'\s*,\s*(?:'[^']*'|NULL)\s*,\s*'(?:strict|general)'/g)) {
       seeded.add(m[1]);
     }
   }

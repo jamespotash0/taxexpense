@@ -176,6 +176,7 @@ export function withRecategorizedTaxLine(
   args: { category: string; sectionId: string | null; summary: string | null; deductionPct: number },
 ): string {
   if (args.category === 'personal') return `${message.trimEnd()}\nMoved to personal, so it's not counted as a business deduction.`;
+  if (args.category === 'owner_draw') return `${message.trimEnd()}\nMoved to owner's draw: money to you, not a business expense, so it's not deductible.`;
   // Founder: category + deductible % + code link, no IRC summary text (2026-11-25).
   const citation = ircCitation({ sectionId: args.sectionId });
   return `${message.trimEnd()}\nNow filed under ${categoryLabel(args.category)} (typically ${args.deductionPct}% deductible)${citation ? `, ${citation}` : ''}.`;
@@ -188,14 +189,16 @@ async function recategorizedReply(message: string, category: string, ircSection:
 }
 
 function generalFallback(category: string): SubstantiationRule {
+  // Never default a non-deductible category to 100% (e.g. before its migration has run).
+  const nonDeductible = category === 'owner_draw' || category === 'personal';
   return {
     category,
-    irc_section: '162',
+    irc_section: category === 'owner_draw' ? null : category === 'personal' ? '262' : '162',
     substantiation_level: 'general',
     receipt_threshold_cents: null,
     always_receipt: false,
     required_context_fields: [],
-    deduction_percentage: 100,
+    deduction_percentage: nonDeductible ? 0 : 100,
     deduction_cap_cents: null,
   };
 }

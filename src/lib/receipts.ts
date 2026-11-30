@@ -9,6 +9,7 @@ import type { ExpenseInput } from './categorize';
 import type { SubstantiationRule, SubstantiationResult } from './substantiation';
 import type { ReviewAssessment } from './review';
 import { todayISO } from './format';
+import { countsAsSpending } from './categories';
 
 export interface ReceiptRow {
   id: string;
@@ -275,14 +276,14 @@ function monthStart(): string {
 /** Aggregate this-month stats for the dashboard summary widget (TSNAP-038). */
 export async function getMonthlySummary(orgId: string): Promise<MonthlySummary> {
   const { data, error } = await orgTable('receipts', orgId)
-    .select('amount_cents, deductible_amount_cents, substantiation_complete, needs_receipt, substantiation_missing_fields')
+    .select('amount_cents, deductible_amount_cents, substantiation_complete, needs_receipt, substantiation_missing_fields, category')
     .gte('transaction_date', monthStart());
   if (error) throw error;
-  const rows = (data as unknown as Pick<ReceiptRow, 'amount_cents' | 'deductible_amount_cents' | 'substantiation_complete' | 'needs_receipt' | 'substantiation_missing_fields'>[]) ?? [];
+  const rows = (data as unknown as Pick<ReceiptRow, 'amount_cents' | 'deductible_amount_cents' | 'substantiation_complete' | 'needs_receipt' | 'substantiation_missing_fields' | 'category'>[]) ?? [];
 
   let total = 0, deductible = 0, complete = 0, attention = 0;
   for (const r of rows) {
-    total += r.amount_cents ?? 0;
+    if (countsAsSpending(r.category)) total += r.amount_cents ?? 0; // draws aren't spending (DEC-119)
     deductible += r.deductible_amount_cents ?? 0;
     if (r.substantiation_complete) complete++;
     else attention++;

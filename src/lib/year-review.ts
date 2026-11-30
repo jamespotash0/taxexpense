@@ -6,7 +6,7 @@
 
 import { getReceiptsForYear, type ReceiptRow } from './receipts';
 import { scanReceipts, type CleanupIssueType } from './cleanup';
-import { categoryLabel } from './categories';
+import { categoryLabel, countsAsSpending } from './categories';
 import { formatMoney } from './format';
 
 export interface YearReviewCategory {
@@ -48,6 +48,7 @@ function summarize(receipts: ReceiptRow[]): {
   let deductible = 0;
   const byCat = new Map<string | null, { total: number; count: number }>();
   for (const r of receipts) {
+    if (!countsAsSpending(r.category)) continue; // draws aren't spending (DEC-119)
     total += r.amount_cents ?? 0;
     deductible += r.deductible_amount_cents ?? 0;
     const cur = byCat.get(r.category) ?? { total: 0, count: 0 };

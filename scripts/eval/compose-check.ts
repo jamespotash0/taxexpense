@@ -33,6 +33,9 @@ const CASES: Array<{ id: string; input: ExpenseInput; rule: SubstantiationRule; 
   { id: 'gift-capped', input: inp({ vendor: 'Wine.com', amount_cents: 6000, attendees: 'Dana', business_relationship: 'client', raw_text: '60 wine gift for dana my client' }), rule: rule('business_gifts', '274b', true, 100, ['attendees', 'business_relationship'], { deduction_cap_cents: 2500 }) },
   { id: 'mileage', input: inp({ amount_cents: 2900, business_miles: 40, business_purpose: 'client site visit', raw_text: 'drove 40 miles to acme' }), rule: rule('vehicle_business', '280F', true, 100, ['business_miles', 'business_purpose']) },
   { id: 'personal', input: inp({ vendor: 'Target', amount_cents: 1200, raw_text: '12 target groceries' }), rule: rule('personal', '262', false, 0) },
+  { id: 'owner-draw', input: inp({ amount_cents: 200000, raw_text: 'paid myself 2000' }), rule: rule('owner_draw', null as unknown as string, false, 0) },
+  { id: 'loan-uncertain', input: inp({ amount_cents: 50000, raw_text: '500 loan payment' }), rule: rule('personal', '262', false, 0), uncertain: true },
+  { id: 'contractor', input: inp({ amount_cents: 60000, raw_text: 'paid my designer 600 for the logo' }), rule: rule('contract_labor', '162', false, 100) },
   { id: 'uncertain-meal-50', input: inp({ vendor: 'Chipotle', amount_cents: 2350, attendees: 'Sam', business_purpose: 'project sync', raw_text: '23.50 chipotle w sam project sync' }), rule: MEALS, uncertain: true },
   { id: 'uncertain-category', input: inp({ vendor: 'Costco', amount_cents: 8800, raw_text: '88 costco' }), rule: rule('office_supplies', '162', false, 100), uncertain: true },
 ];
