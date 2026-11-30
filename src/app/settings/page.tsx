@@ -74,9 +74,11 @@ export default async function SettingsPage() {
         <EmailAccountantButton hasAccountantEmail={!!user.accountant_email} t={t.app.emailAccountant} />
       </Section>
 
-      <Section title={s.billing} body={billingLine}>
-        <ManageBillingButton t={t.app.billing} />
-      </Section>
+      {entitlement.reason !== 'beta' && (
+        <Section title={s.billing} body={billingLine}>
+          <ManageBillingButton t={t.app.billing} />
+        </Section>
+      )}
 
       {isOwner && (
         <section className="border-t border-border py-8">

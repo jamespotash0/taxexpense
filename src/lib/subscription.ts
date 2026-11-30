@@ -2,7 +2,7 @@
 // unit-testable; the DB loader is the only side effect. "Entitled" = may use the product.
 
 import { getSupabaseAdmin } from './supabase';
-import type { PlanId } from './pricing';
+import { billingLive, type PlanId } from './pricing';
 
 export type SubStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired' | null;
 
@@ -14,7 +14,7 @@ export interface OrgBilling {
 
 export interface Entitlement {
   entitled: boolean;
-  reason: 'active' | 'trialing' | 'expired' | 'none';
+  reason: 'active' | 'trialing' | 'expired' | 'none' | 'beta';
   trialDaysLeft: number; // 0 if not trialing / expired
 }
 
@@ -70,6 +70,7 @@ export async function getAgencyEntitlement(agencyId: string): Promise<Entitlemen
 /** Load an org's billing row and compute entitlement (now). Managed creator orgs (Spec 10) inherit
  *  the AGENCY's entitlement instead of their own — they never have their own subscription/trial. */
 export async function getOrgEntitlement(orgId: string): Promise<Entitlement> {
+  if (!billingLive()) return { entitled: true, reason: 'beta', trialDaysLeft: 0 };
   const { data, error } = await getSupabaseAdmin()
     .from('organizations')
     .select('agency_id, trial_ends_at, subscription_status, current_period_end')
@@ -187,7 +188,7 @@ export async function getOrgForStripeSubscription(
 // --- Lifetime-free promo for early Product Hunt users (DEC-112) --------------------------------
 // The code lives in the LIFETIME_PROMO_CODE env var (this repo is public); unset = feature off.
 
-export const LIFETIME_PROMO_CAP = 10;
+export const LIFETIME_PROMO_CAP = 15; // matches MAX_USERS (users.ts)
 
 /** Pure: does this text match the promo code? Case, spaces and punctuation are ignored. */
 export function isLifetimePromoCode(body: string, code: string | undefined): boolean {

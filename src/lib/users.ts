@@ -35,6 +35,7 @@ export interface AppUser {
   linq_card_shared_at?: string | null; // Penny's contact card dropped into their chat (DEC-087)
   // Co-owner invite not yet accepted (migration 0035): 'invited' → asked YES/NO → NULL.
   join_status?: 'invited' | 'asked' | null;
+  created_at?: string;
 }
 
 /** Look up a user by E.164 phone. Returns null if not found. */
@@ -61,14 +62,17 @@ async function createTrialOrg(): Promise<{ id: string }> {
   return data as { id: string };
 }
 
+/** Beta cap: at most this many people (users rows, co-owners included) on Tally right now. */
+export const MAX_USERS = 15;
+
 /**
  * Get an existing user by phone, or create the user + their organization (1:1).
- * Returns the user and whether it was newly created.
+ * Returns the user and whether it was newly created, or null when the beta is full (MAX_USERS).
  * TCPA: first inbound SMS is the opt-in signal — we stamp sms_consent_at on create.
  */
 export async function getOrCreateUserByPhone(
   phoneE164: string,
-): Promise<{ user: AppUser; isNew: boolean }> {
+): Promise<{ user: AppUser; isNew: boolean } | null> {
   const existing = await getUserByPhone(phoneE164);
   if (existing) {
     // An invited co-owner row (inviteToOrg) carries no SMS consent yet — they were added by the
@@ -83,6 +87,15 @@ export async function getOrCreateUserByPhone(
   }
 
   const admin = getSupabaseAdmin();
+
+  // ponytail: count-then-insert, two simultaneous signups can land #16. Fine at this scale; move into
+  // an advisory-locked SQL function (like claim_lifetime_promo) if that ever matters.
+  const { count, error: countErr } = await admin.from('users').select('id', { count: 'exact', head: true });
+  if (countErr) throw countErr;
+  if ((count ?? 0) >= MAX_USERS) {
+    log.info('signup_capped', { phone: maskPhone(phoneE164) });
+    return null;
+  }
 
   // 1. Create the organization with a fresh trial (DEC-021 hybrid paywall).
   const org = await createTrialOrg();
@@ -249,6 +262,17 @@ export async function inviteToOrg(
   // joins by texting us, so register them now.
   if (isLinq()) await addLinqContact(phoneE164);
   return { ok: true };
+}
+
+/** A user's beta spot: how many people signed up up to and including them (counts like MAX_USERS). */
+export async function getBetaSpot(user: AppUser): Promise<number | null> {
+  if (!user.created_at) return null;
+  const { count, error } = await getSupabaseAdmin()
+    .from('users')
+    .select('id', { count: 'exact', head: true })
+    .lte('created_at', user.created_at);
+  if (error) return null; // cosmetic: fall back to the generic beta line
+  return count ?? null;
 }
 
 /** Patch arbitrary user fields (onboarding answers, settings). */

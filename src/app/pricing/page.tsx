@@ -1,11 +1,12 @@
 // Pricing page (DEC-021), localized (DEC-025): plans (→ Stripe Checkout, or login first) and the FAQ.
 // Same world as the landing: Geist, white ground, the marketing nav, one red accent.
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { PlanPicker } from '@/components/PlanPicker';
 import { LandingFaq } from '@/components/LandingFaq';
 import { JsonLd } from '@/components/JsonLd';
 import { SiteHeader } from '@/components/SiteHeader';
-import { TRIAL_DAYS } from '@/lib/pricing';
+import { TRIAL_DAYS, billingLive } from '@/lib/pricing';
 import { BlurFade } from '@/components/Reveal';
 import { getI18n } from '@/i18n/server';
 import { fmt } from '@/i18n/config';
@@ -18,6 +19,7 @@ export const metadata = {
 };
 
 export default async function PricingPage() {
+  if (!billingLive()) redirect('/'); // private beta: no pricing until Stripe is set up
   const { t } = await getI18n();
   const p = t.pricing;
   // One FAQ: billing questions first, then the product questions (minus any asked twice).
@@ -26,7 +28,7 @@ export default async function PricingPage() {
 
   return (
     <div className={`${geist.className} min-h-screen bg-white text-[#101210] antialiased selection:bg-[#fdecea]`}>
-      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} />
+      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} beta={t.nav.beta} />
 
       <main className="px-5 pb-28 pt-16 sm:px-6 lg:pt-24">
         <BlurFade className="mx-auto max-w-[44rem] text-center">

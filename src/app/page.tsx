@@ -15,7 +15,7 @@ import { getI18n } from '@/i18n/server';
 import { geist } from './fonts';
 import { JsonLd } from '@/components/JsonLd';
 import { SITE_URL, SOCIAL_LINKS } from '@/lib/site';
-import { PLANS, TRIAL_DAYS } from '@/lib/pricing';
+import { PLANS, TRIAL_DAYS, billingLive } from '@/lib/pricing';
 
 export const metadata = { alternates: { canonical: '/' } };
 
@@ -38,15 +38,17 @@ const STRUCTURED_DATA = {
       url: SITE_URL,
       applicationCategory: 'FinanceApplication',
       operatingSystem: 'Any (SMS + web)',
-      description: `Text your business expenses. Tally categorizes each one under the IRS code section and records the business purpose. ${TRIAL_DAYS}-day free trial.`,
+      description: `Text your business expenses. Tally categorizes each one under the IRS code section and records the business purpose. ${billingLive() ? `${TRIAL_DAYS}-day free trial.` : 'Free during private beta.'}`,
       publisher: { '@id': `${SITE_URL}/#org` },
-      offers: Object.values(PLANS).map((p) => ({
-        '@type': 'Offer',
-        name: p.label,
-        price: (p.priceCents / 100).toFixed(2),
-        priceCurrency: 'USD',
-        url: `${SITE_URL}/pricing`,
-      })),
+      ...(billingLive() && {
+        offers: Object.values(PLANS).map((p) => ({
+          '@type': 'Offer',
+          name: p.label,
+          price: (p.priceCents / 100).toFixed(2),
+          priceCurrency: 'USD',
+          url: `${SITE_URL}/pricing`,
+        })),
+      }),
     },
   ],
 };
@@ -67,7 +69,7 @@ export default async function Home() {
       <HeroExposure variant={heroVariant} />
 
       {/* Nav: flat sticky bar. */}
-      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} />
+      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} beta={t.nav.beta} />
 
       {/* Hero (Privy-style split), one screen tall: copy on a pale ground left, a full-bleed red panel
           right holding the dashboard and Penny, then the social bar along the bottom. */}
@@ -145,7 +147,7 @@ export default async function Home() {
             <span>© {new Date().getFullYear()} Tally. {t.footer.tagline}</span>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-            <Link href="/pricing" className="hover:text-white">{t.nav.pricing}</Link>
+            {billingLive() && <Link href="/pricing" className="hover:text-white">{t.nav.pricing}</Link>}
             <Link href="/login" className="hover:text-white">{t.nav.login}</Link>
             <Link href="/privacy" className="hover:text-white">{t.footer.privacy}</Link>
             <Link href="/terms" className="hover:text-white">{t.footer.terms}</Link>

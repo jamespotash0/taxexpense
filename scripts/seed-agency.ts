@@ -71,7 +71,9 @@ async function main() {
   const admin = getSupabaseAdmin();
 
   // 1. Ensure your user exists (your login), and make it an agency admin.
-  const { user } = await getOrCreateUserByPhone(phone);
+  const created = await getOrCreateUserByPhone(phone);
+  if (!created) throw new Error(`User cap reached; ${phone} is not an existing user`);
+  const { user } = created;
 
   const { data: existing } = await admin.from('agencies').select('id').eq('name', AGENCY_NAME).maybeSingle();
   const fresh = !existing;

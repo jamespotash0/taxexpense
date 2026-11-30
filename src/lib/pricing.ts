@@ -6,6 +6,10 @@
 
 export const TRIAL_DAYS = 21;
 
+/** Billing turns on once Stripe is configured. Until then Tally is a free private beta: no paywall,
+ *  no trial countdown, no pricing on the site. Adding STRIPE_SECRET_KEY (and redeploying) flips it. */
+export const billingLive = (): boolean => !!process.env.STRIPE_SECRET_KEY;
+
 // Co-owners are included on the org's single subscription, but capped to prevent a whole team
 // riding one plan (DEC-047). 1 = a spouse/partner. Per-seat billing for teams is deferred (V2).
 export const MAX_CO_OWNERS = 1;

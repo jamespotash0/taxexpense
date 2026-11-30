@@ -19,6 +19,7 @@
 
 import {
   ONBOARDING_Q_NAME,
+  onboardingWelcome,
   DEFAULT_AGENT_NAME,
   ONBOARDING_Q_WORK,
   ONBOARDING_Q_LOCATION,
@@ -31,7 +32,8 @@ import {
   onboardingJoinGreeting,
   SETUP_CHECKIN_DONE,
 } from './prompts';
-import { updateUser, getOrgOwner, getOrganizationName, updateOrganizationName, type AppUser } from './users';
+import { updateUser, getOrgOwner, getOrganizationName, updateOrganizationName, getBetaSpot, MAX_USERS, type AppUser } from './users';
+import { billingLive } from './pricing';
 import { looksInstructionShaped } from './review';
 import { PUBLIC_ENV } from './env';
 
@@ -222,6 +224,7 @@ export interface OnboardingDeps {
   updateUser: (userId: string, patch: Partial<AppUser>) => Promise<void>;
   updateOrganizationName: (orgId: string, name: string | null) => Promise<void>;
   getOrgOwner: (orgId: string) => Promise<{ id: string; full_name: string | null } | null>;
+  getBetaSpot?: (user: AppUser) => Promise<number | null>;
 }
 
 const realDeps: OnboardingDeps = {
@@ -229,6 +232,7 @@ const realDeps: OnboardingDeps = {
   updateUser,
   updateOrganizationName,
   getOrgOwner,
+  getBetaSpot,
 };
 
 const GREETING = /^(hi+|hey+|hello+|hiya|howdy|yo+|sup|hola|test(ing)?)[\s!.,?👋]*$/iu;
@@ -279,6 +283,10 @@ export async function handleOnboarding(
       const owner = await deps.getOrgOwner(user.organization_id);
       if (owner && owner.id !== user.id) {
         return onboardingJoinGreeting(owner.full_name ? firstName(owner.full_name) : undefined);
+      }
+      if (!billingLive() && deps.getBetaSpot) {
+        const spot = await deps.getBetaSpot(user);
+        return onboardingWelcome(spot && spot <= MAX_USERS ? spot : undefined, MAX_USERS);
       }
     }
     return render(ONBOARDING_QUESTIONS[firstUnanswered].prompt, firstName(user.full_name));

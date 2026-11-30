@@ -5,6 +5,7 @@
 import { normalizeToE164 } from './phone';
 import { getOrCreateUserByPhone, getUserByPhone, touchLastActive, updateUser, resolveJoinConsent, type AppUser } from './users';
 import { notifyAdminNewSignup } from './admin-notify';
+import { billingLive } from './pricing';
 import { loadTurnContext, interpretTurn, canSkipInterpreter, type TurnContext, type TurnDecision } from './turn';
 import { logConversation, isNewestInbound, getPendingContext, countRecentInbound, getPendingAmount, getPendingDuplicate, type ContextState, type PendingContext } from './conversations';
 import { getSubstantiationRule } from './substantiation';
@@ -97,6 +98,7 @@ const MSG = {
   noReceiptWaived:
     "Totally fine, I won't ask again. Your text is the record, and I noted there's no receipt so your accountant knows.",
   failure: "Hmm, something broke on my end. Mind sending that again?",
+  betaFull: "Thanks for texting Tally! We're in a small private beta and every spot is taken right now. Check tallywhy.com soon, we'll open more spots.",
   // Parser failed (not a delivery failure — the message arrived and is saved). Sofia copy.
   couldntRead: "Hmm, I couldn't quite make that one out. Mind rephrasing? Something like \"$30 gas to client site\" works great.",
 };
@@ -357,7 +359,7 @@ function cappedReply(decision: Extract<UsageDecision, { kind: 'block_daily' | 'b
   const smsText =
     decision.kind === 'block_daily'
       ? `Wow, busy day! 😅 I've saved every one so far. Give me a bit to catch up on new ones so nothing gets garbled. Everything so far is on your dashboard: ${appBase()}.`
-      : `You've hit your plan's expense limit for the year. Everything's saved and exportable! If you're logging this much, see the plans at ${appBase()}/pricing.`;
+      : `You've hit your plan's expense limit for the year. Everything's saved and exportable! ${billingLive() ? ` If you're logging this much, see the plans at ${appBase()}/pricing.` : ''}`;
   return { smsText, receiptId: null, contextState: null };
 }
 
@@ -381,7 +383,7 @@ function withAnnualNudge(decision: UsageDecision, result: ProcessResult): Proces
   if (decision.kind !== 'warn_annual') return result;
   return {
     ...result,
-    smsText: `${result.smsText}\n\nHeads up, you're getting close to your yearly expense limit (${decision.used}/${ANNUAL_RECEIPT_QUOTA}). Logging a lot? See the plans at ${appBase()}/pricing.`,
+    smsText: `${result.smsText}\n\nHeads up, you're getting close to your yearly expense limit (${decision.used}/${ANNUAL_RECEIPT_QUOTA}).${billingLive() ? ` Logging a lot? See the plans at ${appBase()}/pricing.` : ''}`,
   };
 }
 
@@ -622,6 +624,13 @@ async function handleInboundSmsInner(msg: InboundMessage): Promise<void> {
   let user: AppUser;
   try {
     const result = await getOrCreateUserByPhone(phone);
+    if (!result) {
+      // Beta is full. Stay silent on opt-out keywords; otherwise tell them once per text.
+      if (!/^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT)\W*$/i.test(msg.body.trim())) {
+        await safeSend(phone, MSG.betaFull, msg.channel);
+      }
+      return;
+    }
     user = result.user;
     setUsageOwner(user.organization_id, user.id);
     // Best-effort founder notification on brand-new signups (abuse monitoring). Never let a
@@ -726,7 +735,7 @@ async function handleInboundSmsInner(msg: InboundMessage): Promise<void> {
       promoReply = {
         granted: "You're in! Tally is free for you, for life. Thanks for being one of our first users. 🎉",
         already: 'You already have lifetime access. Nothing else to do!',
-        full: "Sorry, all the lifetime spots are taken. You can still use Tally free during your trial.",
+        full: `Sorry, all the lifetime spots are taken. You can still use Tally free during your ${billingLive() ? 'trial' : 'private beta'}.`,
         ineligible: "That code doesn't apply to this account, but your access is covered.",
       }[result];
       if (result === 'granted' && !user.onboarding_completed) promoReply += ' Text me anything to get set up.';

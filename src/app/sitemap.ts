@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site';
+import { billingLive } from '@/lib/pricing';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 export const revalidate = 86400;
@@ -9,7 +10,7 @@ export const revalidate = 86400;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = [
     { path: '/', priority: 1.0 },
-    { path: '/pricing', priority: 0.8 },
+    ...(billingLive() ? [{ path: '/pricing', priority: 0.8 }] : []),
     { path: '/privacy', priority: 0.3 },
     { path: '/terms', priority: 0.3 },
   ];

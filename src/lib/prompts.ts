@@ -6,6 +6,8 @@
 // lib/substantiation.ts (deterministic). Prompt 2 is used only to compose the SMS
 // wording consistent with the already-computed decision — see categorize.ts.
 
+import { billingLive, TRIAL_DAYS } from './pricing';
+
 // ---------------------------------------------------------------------------
 // Onboarding (Prompt 3) — hard-coded, NOT LLM-generated, for reliability.
 // ---------------------------------------------------------------------------
@@ -38,11 +40,24 @@ export const DISCLAIMER_LINE = 'Suggestion, not advice. Confirm with your CPA.';
 /** The assistant's default name. Each user can rename it during setup (users.agent_name). */
 export const DEFAULT_AGENT_NAME = 'Penny';
 
-export const ONBOARDING_Q_NAME =
-  `Hey! I'm Penny from Tally 👋 Text me your business expenses and I'll keep track of the why ` +
-  `behind each one, so tax time isn't a scramble. I'm a record keeper, not a tax advisor, so check ` +
-  `the big calls with a CPA. Your 21-day free trial starts now, no card needed.\n\n` +
-  `First things first, what's your name?`;
+/** First-contact welcome. In private beta (billing off) it names the user's beta spot ("#4 of 15")
+ *  when known; re-asks pass no spot and get the generic beta line. */
+export function onboardingWelcome(spot?: number, spots?: number): string {
+  const beta = billingLive()
+    ? ''
+    : spot && spots
+      ? ` You're #${spot} of ${spots} in our private beta, so it's free while we build.`
+      : ` You're in our private beta, so it's free while we build.`;
+  return (
+    `Hey! I'm Penny from Tally 👋${beta}\n\n` +
+    `Text me your business expenses and I'll keep track of the why behind each one, so tax time ` +
+    `isn't a scramble. I'm a record keeper, not a tax advisor, so check the big calls with a CPA.` +
+    `${billingLive() ? ` Your ${TRIAL_DAYS}-day free trial starts now, no card needed.` : ''}\n\n` +
+    `First things first, what's your name?`
+  );
+}
+
+export const ONBOARDING_Q_NAME = onboardingWelcome();
 
 /**
  * First message for an invited co-owner (DEC-045). Names who added them so they know they're

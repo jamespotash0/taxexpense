@@ -15,6 +15,7 @@ import { subscribeUrl } from '@/lib/subscribe-link';
 import { sendSms } from '@/lib/twilio';
 import { log, maskPhone } from '@/lib/log';
 import { purgeExpiredRecords } from '@/lib/retention';
+import { billingLive } from '@/lib/pricing';
 
 export async function GET(req: Request): Promise<NextResponse> {
   const denied = requireCron(req);
@@ -23,6 +24,9 @@ export async function GET(req: Request): Promise<NextResponse> {
   const now = new Date();
   // Piggybacks on this daily cron: expired login codes, sessions, webhook claims, quota hits.
   await purgeExpiredRecords(now).catch((err) => log.warn('retention_purge_failed', { message: err instanceof Error ? err.message : 'unknown' }));
+
+  // Private beta (billing off): nobody's trial "ends", so there's nothing to send.
+  if (!billingLive()) return NextResponse.json({ ok: true, ended: 0, skipped: 'billing_off' });
 
   let orgs;
   try {
