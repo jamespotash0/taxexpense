@@ -18,7 +18,10 @@ export type ContextState =
   | 'awaiting_amount'
   // A low-confidence read was just logged and we asked the user to verify the amount (DEC-066).
   // The next reply confirms it ("yes") or corrects it. Carries the logged receipt_id.
-  | 'awaiting_confirm';
+  | 'awaiting_confirm'
+  // A new expense looked like one already logged, so it's HELD (not saved) and we asked "is this a
+  // new one?". pending_data.heldExpense carries it; YES logs it, NO drops it (DEC-112).
+  | 'awaiting_duplicate';
 
 const PENDING_WINDOW_HOURS = 24; // pending questions expire after this (TSNAP-023)
 
@@ -36,6 +39,15 @@ export interface PendingData {
   priorText?: string;
   /** How many times we've re-asked for the amount, to cap the loop (awaiting_amount). */
   amountAttempts?: number;
+  /** The held expense awaiting "is this a new one?" (awaiting_duplicate). Args for processNewExpense. */
+  heldExpense?: HeldExpense;
+}
+
+export interface HeldExpense {
+  input: import('./categorize').ExpenseInput;
+  photoPath: string | null;
+  category: import('./categorize').CategoryResult | null;
+  confidence: number | null;
 }
 
 export interface LogConversationParams {
@@ -115,6 +127,15 @@ export async function getRecentMessages(userId: string, limit = 7): Promise<Rece
     .filter((r) => r.message_text)
     .map((r) => ({ direction: r.direction as RecentMessage['direction'], text: r.message_text as string, createdAt: r.created_at as string }))
     .reverse();
+}
+
+/** The last few messages as quoted "User:/Tally:" lines, oldest first, for prompts that need the
+ *  thread to read short replies like "that was the payment". Fails soft to ''. */
+export async function recentThreadText(userId: string, limit = 8): Promise<string> {
+  const msgs = await getRecentMessages(userId, limit).catch(() => []);
+  return msgs
+    .map((m) => `${m.direction === 'inbound' ? 'User' : 'Tally'}: ${m.text.replace(/\s+/g, ' ').trim().slice(0, 240)}`)
+    .join('\n');
 }
 
 export interface PendingContext {
@@ -232,4 +253,26 @@ export async function getPendingChoice(userId: string): Promise<PendingChoice | 
     .limit(1);
   if (error) throw error;
   return pickPendingChoice((data ?? []) as Array<{ context_state: string | null; pending_data: PendingData | null; created_at: string }>);
+}
+
+/** The held expense, if our NEWEST reply is still the duplicate question. Any later reply closes it. */
+export function pickPendingDuplicate(
+  rows: Array<{ context_state: string | null; pending_data: PendingData | null; created_at: string }>,
+): HeldExpense | null {
+  const newest = [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  return newest?.context_state === 'awaiting_duplicate' ? newest.pending_data?.heldExpense ?? null : null;
+}
+
+export async function getPendingDuplicate(userId: string): Promise<HeldExpense | null> {
+  const cutoff = new Date(Date.now() - PENDING_WINDOW_HOURS * 3600 * 1000).toISOString();
+  const { data, error } = await getSupabaseAdmin()
+    .from('conversations')
+    .select('pending_data, context_state, created_at')
+    .eq('user_id', userId)
+    .eq('direction', 'outbound')
+    .gte('created_at', cutoff)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  return pickPendingDuplicate((data ?? []) as Array<{ context_state: string | null; pending_data: PendingData | null; created_at: string }>);
 }

@@ -65,12 +65,12 @@ test('isRecurringLikely: subscription/bill categories vs variable ones', () => {
 
 test('offerRecurring: subscription reason (first log, category-based)', () => {
   const m = offerRecurring('Figma', 4900, 'subscription');
-  assert.match(m, /Figma \$49\.00 looks like a subscription/);
+  assert.match(m, /Looks like a subscription\. Want me to track Figma \$49\.00 monthly/);
   assert.match(m, /Reply YES/);
 });
 
 test('offerRecurring: repeat reason (seen before)', () => {
-  assert.match(offerRecurring('Figma', 4900, 'repeat'), /seen Figma \$49\.00 before/);
+  assert.match(offerRecurring('Figma', 4900, 'repeat'), /logged Figma \$49\.00 before/);
 });
 
 test('recurringCreatedMsg copy', () => {
@@ -80,12 +80,12 @@ test('recurringCreatedMsg copy', () => {
 test('confirmRenewalMsg asks Y/N', () => {
   const m = confirmRenewalMsg('Figma', 4900);
   assert.match(m, /Figma \$49\.00/);
-  assert.match(m, /Reply Y to log it, or N to skip/);
+  assert.match(m, /Reply Y to log it or N to skip/);
 });
 
 test('offer copy handles a null vendor gracefully', () => {
   assert.match(offerRecurring(null, 1200, 'repeat'), /that expense \$12\.00/);
-  assert.match(offerRecurring(null, 1200, 'subscription'), /^That \$12\.00 looks like/);
+  assert.match(offerRecurring(null, 1200, 'subscription'), /track that expense \$12\.00 monthly/);
 });
 
 test('templateToExpenseInput maps fields + defaults to no-photo/today', () => {

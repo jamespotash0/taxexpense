@@ -6,7 +6,7 @@ import { normalizeToE164 } from './phone';
 import { getOrCreateUserByPhone, getUserByPhone, touchLastActive, updateUser, resolveJoinConsent, type AppUser } from './users';
 import { notifyAdminNewSignup } from './admin-notify';
 import { loadTurnContext, interpretTurn, canSkipInterpreter, type TurnContext, type TurnDecision } from './turn';
-import { logConversation, isNewestInbound, getPendingContext, countRecentInbound, getPendingAmount, type ContextState, type PendingContext } from './conversations';
+import { logConversation, isNewestInbound, getPendingContext, countRecentInbound, getPendingAmount, getPendingDuplicate, type ContextState, type PendingContext } from './conversations';
 import { getSubstantiationRule } from './substantiation';
 import { categoryLabel } from './categories';
 import { handleOnboarding, handleSetupCheckin } from './onboarding';
@@ -78,24 +78,25 @@ const MAX_AMOUNT_RETRIES = 1;
 
 // User-facing error/help copy (TSNAP-026 / Sofia — human, not technical).
 const MSG = {
+  duplicateSkipped: '👍 Skipped it, the first one stays logged.',
   notReceipt: "Hmm, that doesn't look like a receipt to me 🤔 Want to just text me what it was instead?",
   unreadable: "Ah, that photo came out a little blurry. Mind snapping another, or just texting me the details?",
-  needAmount: 'Got it! Quick one: how much was it?',
+  needAmount: 'How much was it?',
   // After re-asking once with no amount, stop the loop gracefully (DEC-064). Don't log a $0
   // phantom — just invite a clean resend so the next message starts fresh.
   amountGiveUp:
-    "No worries! I didn't catch an amount, so I haven't logged this one yet. Whenever you have it, send something like \"$45 lunch with a client\" and I'll take it from there.",
+    "No worries, I haven't logged it yet. Whenever you have the amount, text something like \"$45 lunch with a client\".",
   help: 'Send me any business expense! A receipt photo, a note like "$30 gas to client site", or "drove 40 miles to Acme" all work.',
   // Acknowledge a "later / I'll send it" reply while awaiting a receipt (DEC-072): keep it flagged
   // so the photo can be added later, confirm everything else is captured. The weekly nudge still
   // fires until it arrives (or the user waives it). Never re-asks the amount.
   noReceiptAck:
-    "No problem, it's logged! I'll keep it flagged for a receipt, so snap the photo whenever and it'll attach. Everything else is captured ✓",
+    "No problem, it's logged. Send the photo whenever and I'll attach it.",
   // Acknowledge a PERMANENT "there's no receipt" reply (DEC-078): waive future reminders, keep the
   // expense, and be honest that it's an un-receipted gap for the CPA. Never marks it complete.
   noReceiptWaived:
-    "Totally fine, I won't ask about this one again. Your text is the record, and I noted there's no receipt so it's clear for your accountant. Everything else is captured ✓",
-  failure: "Oops, something hiccuped on my end 😅 Mind sending that one more time?",
+    "Totally fine, I won't ask again. Your text is the record, and I noted there's no receipt so your accountant knows.",
+  failure: "Hmm, something broke on my end. Mind sending that again?",
   // Parser failed (not a delivery failure — the message arrived and is saved). Sofia copy.
   couldntRead: "Hmm, I couldn't quite make that one out. Mind rephrasing? Something like \"$30 gas to client site\" works great.",
 };
@@ -229,6 +230,15 @@ async function parseLogPrimaryText(
   return { result, extras };
 }
 
+/** Reply to the duplicate question: "yes" / "different one" / "both" → log it; "no" / "same one" →
+ *  skip. "New"-ish words win so "no, it's a different one" logs. Null = not an answer. Pure. */
+export function duplicateAnswer(text: string): 'yes' | 'no' | null {
+  if (/\b(new|different|separate|another|both|second|again)\b/i.test(text)) return 'yes';
+  if (isAffirmative(text)) return 'yes';
+  if (isNegative(text) || /\b(same|dup(e|licate)?|already)\b/i.test(text)) return 'no';
+  return null;
+}
+
 async function handleTextAsNewExpense(user: AppUser, body: string): Promise<ProcessResult> {
   return (await parseLogPrimaryText(user, body)).result;
 }
@@ -265,6 +275,7 @@ async function captureTextExpense(user: AppUser, body: string): Promise<ProcessR
   if (extras.length === 0) return maybeOfferRecurring(user, result);
 
   const summaries: string[] = [];
+  const skipped: string[] = [];
   let anyIncomplete = false;
   for (const extra of extras) {
     const logged = await processNewExpense(
@@ -274,15 +285,22 @@ async function captureTextExpense(user: AppUser, body: string): Promise<ProcessR
       extra.category,
       extra.parsed.confidence,
     );
-    if (logged.receiptId) {
+    if (logged.contextState === 'awaiting_duplicate') {
+      // ponytail: a repeat inside a multi-expense text is skipped and named, not held (one question per message).
+      skipped.push(summarizeExtra(extra));
+    } else if (logged.receiptId) {
       summaries.push(summarizeExtra(extra));
       if (logged.contextState !== null) anyIncomplete = true;
     }
   }
-  if (summaries.length === 0) return maybeOfferRecurring(user, result);
+  const skipNote = skipped.length ? `Skipped ${skipped.join(', ')}, looks like you already logged ${skipped.length === 1 ? 'it' : 'them'}.` : '';
+  if (summaries.length === 0) {
+    const r = await maybeOfferRecurring(user, result);
+    return skipNote ? { ...r, smsText: `${r.smsText}\n\n${skipNote}` } : r;
+  }
 
   log.info('multi_expense_text', { user: user.id, extras: summaries.length });
-  const note = formatBatchNote(summaries, anyIncomplete, appBase());
+  const note = [formatBatchNote(summaries, anyIncomplete, appBase()), skipNote].filter(Boolean).join(' ');
   return { ...result, smsText: `${result.smsText}\n\n${note}` };
 }
 
@@ -389,7 +407,7 @@ async function explainWhy(user: AppUser, pending: PendingContext | null): Promis
       const missing = (receipt.substantiation_missing_fields ?? []).join(', ');
       const need = missing ? ` notes on ${missing}` : ' a little more detail';
       return reply(
-        `Good question! ${categoryLabel(receipt.category)} is a strict category, so to deduct it the IRS (§${section}) needs${need}. That's the only reason I asked. Everything else I just log.\n\n§${section} in plain English: ${base}/irc/${section}`,
+        `${categoryLabel(receipt.category)} is a strict category, so to deduct it the IRS (§${section}) needs${need}. That's the only reason I asked. Everything else I just log.\n\n§${section} in plain English: ${base}/irc/${section}`,
         pending,
       );
     }
@@ -397,20 +415,20 @@ async function explainWhy(user: AppUser, pending: PendingContext | null): Promis
 
   if (pending?.contextState === 'awaiting_receipt') {
     return reply(
-      `Good question! For strict categories (meals, travel, gifts) the IRS wants a receipt photo once an expense hits $75 (lodging at any amount). Under $75 your text is the record, so I only ask when the tax code requires it.`,
+      `For strict categories (meals, travel, gifts) the IRS wants a receipt photo once an expense hits $75 (lodging at any amount). Under $75 your text is the record, so I only ask when the tax code requires it.`,
       pending,
     );
   }
 
   if (pending?.contextState === 'awaiting_recurring_optin') {
     return reply(
-      `I noticed this one repeats! Tracking it means I'll check in each month so you don't have to re-text it. Nothing gets logged until you say so. Reply YES to track it.`,
+      `This one repeats. Tracking it means I'll check in each month so you don't have to re-text it. Nothing gets logged until you say so. Reply YES to track it.`,
       pending,
     );
   }
 
   return reply(
-    `I capture the WHY behind each expense so your deductions hold up — and I only ask for details when the IRS actually requires them (like who was at a meal, per §274). Everything else I just log.\n\n§162 in plain English → ${base}/irc/162`,
+    `I capture the WHY behind each expense so your deductions hold up, and I only ask for details when the IRS actually requires them (like who was at a meal, per §274). Everything else I just log.\n\n§162 in plain English → ${base}/irc/162`,
     null,
   );
 }
@@ -482,6 +500,19 @@ async function handleExpenseFlow(user: AppUser, msg: InboundMessage): Promise<Pr
     const n = parseInt(text.trim(), 10);
     if (open.choice.kind === 'flag') return resolveFlagChoice(user, open.choice.candidateIds, n);
     return resolveContextChoice(user, open.choice.candidateIds, open.choice.contextText ?? '', n);
+  }
+
+  // Answer to "is this a new one?" for a held duplicate (DEC-112). Checked first: it's the newest
+  // question, and its YES must log the held expense, not confirm something older.
+  const dupAnswer = duplicateAnswer(text);
+  if (dupAnswer) {
+    const held = await getPendingDuplicate(user.id);
+    if (held) {
+      if (dupAnswer === 'no') return { smsText: MSG.duplicateSkipped, receiptId: null, contextState: null };
+      if (blocked) return cappedReply(decision);
+      return withAnnualNudge(decision, await maybeOfferRecurring(user,
+        await processNewExpense(user, held.input, held.photoPath, held.category, held.confidence, { skipDuplicateCheck: true })));
+    }
   }
 
   // Bare yes / no to a yes-no question. Verify first, so its "yes" isn't taken as a renewal.
@@ -686,6 +717,28 @@ async function handleInboundSmsInner(msg: InboundMessage): Promise<void> {
     }
   }
 
+  // Lifetime-free promo code (DEC-112). Before the paywall so a lapsed trial can still redeem.
+  if (msg.numMedia === 0 && isLifetimePromoCode(msg.body, optionalEnv('LIFETIME_PROMO_CODE'))) {
+    let promoReply: string;
+    try {
+      const result = await claimLifetimePromo(user.organization_id);
+      log.info('lifetime_promo', { org: user.organization_id, result });
+      promoReply = {
+        granted: "You're in! Tally is free for you, for life. Thanks for being one of our first users. 🎉",
+        already: 'You already have lifetime access. Nothing else to do!',
+        full: "Sorry, all the lifetime spots are taken. You can still use Tally free during your trial.",
+        ineligible: "That code doesn't apply to this account, but your access is covered.",
+      }[result];
+      if (result === 'granted' && !user.onboarding_completed) promoReply += ' Text me anything to get set up.';
+    } catch (err) {
+      log.error('lifetime_promo_failed', { org: user.organization_id, message: errMsg(err) });
+      promoReply = MSG.failure;
+    }
+    await safeSend(phone, promoReply, msg.channel);
+    await logConversation({ userId: user.id, organizationId: user.organization_id, direction: 'outbound', messageText: promoReply });
+    return;
+  }
+
   // Hybrid paywall (DEC-021): after the 21-day trial (and no active subscription), gate
   // continued use. Skipped entirely until onboarding is finished (DEC-063): a brand-new user
   // is always inside the trial, so the entitlement lookup would just be a wasted round trip on
@@ -717,28 +770,6 @@ async function handleInboundSmsInner(msg: InboundMessage): Promise<void> {
     const checkin =
       user.onboarding_completed && user.setup_checkin_at && msg.numMedia === 0 && !(await getPendingContext(user.id))
         ? await handleSetupCheckin(user, msg.body)
-  // Lifetime-free promo code (DEC-112). Before the paywall so a lapsed trial can still redeem.
-  if (msg.numMedia === 0 && isLifetimePromoCode(msg.body, optionalEnv('LIFETIME_PROMO_CODE'))) {
-    let promoReply: string;
-    try {
-      const result = await claimLifetimePromo(user.organization_id);
-      log.info('lifetime_promo', { org: user.organization_id, result });
-      promoReply = {
-        granted: "You're in! Tally is free for you, for life. Thanks for being one of our first users. 🎉",
-        already: 'You already have lifetime access. Nothing else to do!',
-        full: "Sorry, all the lifetime spots are taken. You can still use Tally free during your trial.",
-        ineligible: "That code doesn't apply to this account, but your access is covered.",
-      }[result];
-      if (result === 'granted' && !user.onboarding_completed) promoReply += ' Text me anything to get set up.';
-    } catch (err) {
-      log.error('lifetime_promo_failed', { org: user.organization_id, message: errMsg(err) });
-      promoReply = MSG.failure;
-    }
-    await safeSend(phone, promoReply, msg.channel);
-    await logConversation({ userId: user.id, organizationId: user.organization_id, direction: 'outbound', messageText: promoReply });
-    return;
-  }
-
         : null;
     if (checkin) {
       reply = { smsText: checkin, receiptId: null, contextState: null };

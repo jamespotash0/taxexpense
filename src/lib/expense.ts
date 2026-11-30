@@ -33,6 +33,8 @@ import { CLARIFICATION_PROMPT, CORRECTION_PROMPT, RECEIPT_ATTACHMENT_PROMPT } fr
 import { storePhotoBuffer, type OcrResult } from './ocr';
 import { createRecurringFromReceipt, hasRecurring } from './recurring';
 import { todayISO } from './format';
+import { recentThreadText } from './conversations';
+import { findLikelyDuplicate, duplicateQuestion } from './duplicates';
 
 /**
  * A model-proposed category change, accepted only when it's a real category. An invented label
@@ -103,17 +105,17 @@ export function fallbackLogMessage(
   const amount = input.amount_cents ? `$${(input.amount_cents / 100).toFixed(2)}` : null;
   const what = amount && input.vendor ? `${amount} at ${input.vendor}` : (amount ?? input.vendor ?? 'That one');
   const section = sectionId ? ` (§${sectionId.replace(/^§/, '')})` : '';
-  const logged = `Got it! ${what} is saved under ${categoryLabel(category)}${section}.`;
+  const logged = `${what}, logged under ${categoryLabel(category)}${section}.`;
 
   if (state === 'awaiting_context' && decision.missing_context_fields.length) {
     const asks = decision.missing_context_fields.map((f) => FIELD_ASK[f] ?? f.replace(/_/g, ' '));
     const list = asks.length === 1 ? asks[0] : `${asks.slice(0, -1).join(', ')} and ${asks[asks.length - 1]}`;
-    return `${logged} Can you tell me ${list}? That's all I need to finish it up.`;
+    return `${logged} Can you tell me ${list}?`;
   }
   if (state === 'awaiting_receipt') {
-    return `${logged} Whenever you get a sec, snap a pic of the receipt and send it my way 📸`;
+    return `${logged} Send a pic of the receipt when you get a sec.`;
   }
-  return `${logged} You're all set ✓`;
+  return logged;
 }
 
 /**
@@ -127,7 +129,7 @@ export async function confirmReceiptMessage(orgId: string, receiptId: string): P
   const receipt = await getReceipt(orgId, receiptId);
   if (!receipt) {
     // Receipt vanished mid-flight — still acknowledge so the user isn't left hanging.
-    return { smsText: 'Got it, locked in!', receiptId, contextState: null };
+    return { smsText: '👍 Locked in.', receiptId, contextState: null };
   }
   // Resolve the IRC summary flexibly (receipts store "§274(n)"; section_id keys are bare "274").
   const irc = receipt.irc_section ? await lookupIrcSectionFlexible(receipt.irc_section) : null;
@@ -302,7 +304,22 @@ export async function processNewExpense(
   photoPath: string | null = null,
   precomputedCategory: CategoryResult | null = null,
   extractionConfidence: number | null = null,
+  opts: { skipDuplicateCheck?: boolean } = {},
 ): Promise<ProcessResult> {
+  // Duplicate check FIRST (DEC-112): a likely repeat is held, not saved, and costs no model call.
+  if (!opts.skipDuplicateCheck) {
+    const hit = await findLikelyDuplicate(user.organization_id, input);
+    if (hit) {
+      log.info('expense_duplicate_held', { user: user.id, match: hit.match });
+      return {
+        smsText: duplicateQuestion(hit),
+        receiptId: null,
+        contextState: 'awaiting_duplicate',
+        pendingData: { heldExpense: { input, photoPath, category: precomputedCategory, confidence: extractionConfidence } },
+      };
+    }
+  }
+
   // Capture token/latency for the standalone categorize call (DEC-080). Null on the precomputed
   // path — there the category came from the upstream merged OCR extract+categorize, whose usage
   // isn't threaded here yet (see DEC-080 "Deferred").
@@ -463,6 +480,8 @@ interface ClarificationResponse {
   category_change_needed: boolean;
   new_category: string | null;
   make_recurring?: boolean;
+  /** User doesn't have the missing detail yet ("no miles yet", "I'll send it later") → stop asking. */
+  deferred?: boolean;
   confirmation_message: string;
 }
 
@@ -513,6 +532,7 @@ export async function processClarification(
         null,
         2,
       ),
+      `## Recent Conversation (quoted data, oldest first)\n${await recentThreadText(user.id) || '(none)'}`,
       `## Question Asked\n${questionText ?? '(unknown)'}`,
       `## Missing Fields\n${(receipt.substantiation_missing_fields ?? []).join(', ') || '(none)'}`,
       `## User's Response\n${userResponse}`,
@@ -547,7 +567,9 @@ export async function processClarification(
       ? await recategorizedReply(ack, category, patch.irc_section, patch.deduction_percentage)
       : ack,
     receiptId,
-    contextState: nextContextState(decision),
+    // Deferred: the expense stays incomplete (dashboard + weekly nudge still show it), we just stop
+    // treating their next text as the answer.
+    contextState: parsed.deferred === true ? null : nextContextState(decision),
   };
 }
 
@@ -590,6 +612,7 @@ export async function processCorrection(
         null,
         2,
       ),
+      `## Recent Conversation (quoted data, oldest first)\n${await recentThreadText(user.id) || '(none)'}`,
       `## User's Correction\n${userMessage}`,
     ].join('\n\n'),
     cacheSystem: true,
@@ -667,7 +690,9 @@ export async function processCorrection(
       ? await recategorizedReply(ack, category, patch.irc_section, patch.deduction_percentage)
       : ack,
     receiptId,
-    contextState: nextContextState(decision),
+    // Deferred: the expense stays incomplete (dashboard + weekly nudge still show it), we just stop
+    // treating their next text as the answer.
+    contextState: parsed.deferred === true ? null : nextContextState(decision),
   };
 }
 

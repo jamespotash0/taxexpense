@@ -78,9 +78,9 @@ export type OfferReason = 'subscription' | 'repeat';
 /** Offer to start tracking, appended after a normal "logged" reply. */
 export function offerRecurring(vendor: string | null, amountCents: number, reason: OfferReason): string {
   if (reason === 'subscription') {
-    return `${vendor ?? 'That'} ${formatMoney(amountCents)} looks like a subscription! Want me to track it monthly so you don't have to re-text it? Reply YES.`;
+    return `Looks like a subscription. Want me to track ${label(vendor, amountCents)} monthly so you don't have to re-text it? Reply YES.`;
   }
-  return `I've seen ${label(vendor, amountCents)} before! Want me to track it monthly so you don't have to re-text it? Reply YES.`;
+  return `You've logged ${label(vendor, amountCents)} before. Want me to track it monthly so you don't have to re-text it? Reply YES.`;
 }
 
 /** Confirmation that a template is now tracked. No "✓"/"got it": the YES already got a tapback. */
@@ -90,12 +90,12 @@ export function recurringCreatedMsg(): string {
 
 /** The monthly nudge (cron-initiated). */
 export function confirmRenewalMsg(vendor: string | null, amountCents: number): string {
-  return `Hey! Your ${label(vendor, amountCents)} usually comes around about now. Did it? Reply Y to log it, or N to skip.`;
+  return `Your ${label(vendor, amountCents)} usually hits around now. Did it? Reply Y to log it or N to skip.`;
 }
 
 /** Reply after the user skips a renewal. */
 export function skippedRenewalMsg(vendor: string | null): string {
-  return `No problem, skipped ${vendor ?? 'it'} this month. I'll check again next time!`;
+  return `👍 Skipped ${vendor ?? 'it'} this month.`;
 }
 
 /** Build the expense input to re-log when a renewal is confirmed. */

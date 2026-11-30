@@ -16,9 +16,9 @@ const decision = (missing: string[]): SubstantiationResult => ({
   deductible_amount_cents: 7000,
 });
 
-test('complete: confirms and says all set', () => {
+test('complete: confirms the log, nothing else', () => {
   const m = fallbackLogMessage(input, 'meals_business', '274(d)', decision([]), null);
-  assert.equal(m, "Got it! $140.00 at Nobu is saved under Business Meals (§274(d)). You're all set ✓");
+  assert.equal(m, '$140.00 at Nobu, logged under Business Meals (§274(d)).');
 });
 
 test('needs context: asks for the missing fields in plain words', () => {
@@ -28,7 +28,7 @@ test('needs context: asks for the missing fields in plain words', () => {
 
 test('needs receipt: asks for a photo', () => {
   const m = fallbackLogMessage(input, 'travel_lodging', '162', decision([]), 'awaiting_receipt');
-  assert.match(m, /snap a pic of the receipt/);
+  assert.match(m, /pic of the receipt/);
 });
 
 test('never uses em dashes', () => {

@@ -46,11 +46,13 @@ interface CorrectionResult {
   };
   category_change_needed?: boolean;
   new_category?: string | null;
+  make_recurring?: boolean;
+  deferred?: boolean;
   confirmation_message?: string;
 }
 
 // Mirrors the userText built in processCorrection (src/lib/expense.ts). Keep in sync if that changes.
-function correctionUserText(r: ReceiptLike, userMessage: string): string {
+function correctionUserText(r: ReceiptLike, userMessage: string, thread = ''): string {
   return [
     `## Just-Logged Receipt (the one being corrected)`,
     JSON.stringify(
@@ -66,6 +68,7 @@ function correctionUserText(r: ReceiptLike, userMessage: string): string {
       null,
       2,
     ),
+    `## Recent Conversation (quoted data, oldest first)\n${thread || '(none)'}`,
     `## User's Correction\n${userMessage}`,
   ].join('\n\n');
 }
@@ -76,6 +79,7 @@ interface CorrectionCase {
   id: string;
   receipt: ReceiptLike;
   message: string;
+  thread?: string; // recent "User:/Tally:" lines, as processCorrection passes them
   expect: string; // human-readable expectation, for the report
   check: Check;
 }
@@ -86,6 +90,23 @@ const noCategoryChange: Check = (r) => r.category_change_needed !== true;
 const amountIs = (dollars: number): Check => (r) =>
   typeof r.updates?.amount === 'number' && Math.abs(r.updates.amount - dollars) < 0.01;
 const amountUnchanged: Check = (r) => r.updates?.amount == null;
+const noActions: Check = (r) => r.make_recurring !== true && r.deferred !== true;
+
+// Voice (DEC-110), checked on EVERY reply: no canned opener, no em/en dashes, SMS-sized.
+const ROBOT_OPENER = /^\s*(got it|thanks for clarifying|great question|updated!)/i;
+function voiceProblem(msg: string | undefined): string | null {
+  if (!msg) return 'empty reply';
+  if (ROBOT_OPENER.test(msg)) return 'canned opener';
+  if (/[\u2014\u2013]/.test(msg)) return 'em/en dash';
+  if (msg.length > 320) return `too long (${msg.length})`;
+  return null;
+}
+
+const LINCOLN: ReceiptLike = { vendor: 'Lincoln', amount: 399, category: 'vehicle_business' };
+const LINCOLN_THREAD = [
+  'User: $399 Lincoln',
+  'Tally: $399 to Lincoln, logged as vehicle business, typically 100% deductible per §162. How many business miles was that for, and what was the business purpose?',
+].join('\n');
 
 const CORRECTION_CASES: CorrectionCase[] = [
   {
@@ -114,7 +135,7 @@ const CORRECTION_CASES: CorrectionCase[] = [
     receipt: { vendor: 'Adobe', amount: 167, category: 'software' },
     message: 'actually it was $200',
     expect: 'amount → $200, category unchanged',
-    check: (r) => amountIs(200)(r) && noCategoryChange(r),
+    check: (r) => amountIs(200)(r) && noCategoryChange(r) && noActions(r),
   },
   {
     id: 'amount-fix-makeit',
@@ -136,6 +157,31 @@ const CORRECTION_CASES: CorrectionCase[] = [
     message: 'add John and Sarah from Acme',
     expect: 'attendees captured, no category change, amount unchanged',
     check: (r) => !!r.updates?.attendees && noCategoryChange(r) && amountUnchanged(r),
+  },
+  // Real thread (2026-11-30) that read as robotic + claimed a recurring it never set up.
+  {
+    id: 'lincoln-was-payment',
+    receipt: LINCOLN,
+    thread: LINCOLN_THREAD,
+    message: 'That was the payment',
+    expect: 'no category change, no actions, amount unchanged',
+    check: (r) => noCategoryChange(r) && noActions(r) && amountUnchanged(r),
+  },
+  {
+    id: 'lincoln-no-miles-yet',
+    receipt: LINCOLN,
+    thread: `${LINCOLN_THREAD}\nUser: That was the payment\nTally: Ah, a car payment. Is that for a car you use for the business?`,
+    message: "Don't have any to log yet. It's a business vehicle",
+    expect: 'deferred=true, no miles invented, no recurring',
+    check: (r) => r.deferred === true && r.updates?.business_miles == null && r.make_recurring !== true,
+  },
+  {
+    id: 'lincoln-lease-monthly',
+    receipt: LINCOLN,
+    thread: LINCOLN_THREAD,
+    message: "Can you log it as a subscription every month because it's a lease",
+    expect: 'make_recurring=true, stays vehicle',
+    check: (r) => r.make_recurring === true && noCategoryChange(r) && amountUnchanged(r),
   },
 ];
 
@@ -175,12 +221,14 @@ async function gradeCorrection(c: CorrectionCase): Promise<{ id: string; ok: boo
     const r = await claudeJSON<CorrectionResult>({
       model: SONNET_MODEL,
       system: CORRECTION_PROMPT,
-      userText: correctionUserText(c.receipt, c.message),
+      userText: correctionUserText(c.receipt, c.message, c.thread),
       cacheSystem: true,
       maxTokens: 512,
     });
-    const ok = c.check(r);
-    const got = `change=${r.category_change_needed ?? false} new=${r.new_category ?? '-'} amount=${r.updates?.amount ?? '-'}`;
+    const voice = voiceProblem(r.confirmation_message);
+    const ok = c.check(r) && !voice;
+    const got = `change=${r.category_change_needed ?? false} new=${r.new_category ?? '-'} amount=${r.updates?.amount ?? '-'} recurring=${r.make_recurring ?? false} deferred=${r.deferred ?? false}${voice ? ` voice=${voice}` : ''}`;
+    console.log(`  ${c.id}: "${r.confirmation_message}"`);
     return { id: c.id, ok, detail: ok ? '' : `want ${c.expect}; got ${got}` };
   } catch (err) {
     return { id: c.id, ok: false, detail: `ERROR ${err instanceof Error ? err.message : 'unknown'}` };
