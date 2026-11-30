@@ -5,7 +5,7 @@ import { LegalPage } from '@/components/LegalPage';
 export const metadata = { title: 'Privacy Policy', alternates: { canonical: '/privacy' } };
 
 // Bump when the policy text changes.
-const LAST_UPDATED = 'November 26, 2026';
+const LAST_UPDATED = 'November 30, 2026';
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
   {
@@ -14,7 +14,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: 'How we use it',
-    body: <>To categorize and store your expenses, reply over SMS, show your dashboard, send reminders about missing receipts, and (only when you ask) email a summary to your accountant.</>,
+    body: <>To categorize and store your expenses, reply to your texts, show your dashboard, send reminders (missing receipts, monthly reviews, tax deadlines), and (only when you ask) email a summary to your accountant.</>,
   },
   {
     title: 'SMS and TCPA',
@@ -22,7 +22,11 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: 'AI processing',
-    body: <>Receipt images and expense text are sent to our AI provider (Anthropic) solely to extract and categorize the expense. We do not sell your data.</>,
+    body: <>Your messages, receipt images, and expense details are sent to our AI provider (Anthropic) to read receipts, categorize expenses, understand your replies, write Tally&apos;s responses, and draft your monthly reviews. They are used only to provide Tally to you. We do not sell your data.</>,
+  },
+  {
+    title: 'Service providers',
+    body: <>We use these providers to run Tally, and each receives only what it needs: Linq (delivers our text and iMessage conversations, including message content), Twilio (login codes and text messages), Anthropic (AI processing), Supabase (database and receipt storage), Vercel (hosting), Resend (emails you ask us to send, such as summaries to your accountant), and Sentry (error monitoring). They process data on our behalf and not for their own marketing.</>,
   },
   {
     title: 'Storage and security',

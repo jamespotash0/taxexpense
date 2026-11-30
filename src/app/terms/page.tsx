@@ -5,7 +5,7 @@ import { LegalPage } from '@/components/LegalPage';
 export const metadata = { title: 'Terms & Tax Disclaimer', alternates: { canonical: '/terms' } };
 
 // Bump when the terms text changes.
-const LAST_UPDATED = 'November 26, 2026';
+const LAST_UPDATED = 'November 30, 2026';
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
   {
@@ -32,9 +32,13 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
     title: 'SMS terms',
     body: (
       <>
-        Tally is a recurring automated text-messaging program that lets you log business expenses by text and receive expense confirmations, follow-up questions, account notifications, and one-time login passcodes. By submitting your number on our site or texting Tally, you consent to receive these messages. Consent is not a condition of purchase. Message frequency varies based on your activity. Message &amp; data rates may apply. Reply HELP for help. Reply STOP to opt out at any time. Carriers are not liable for delayed or undelivered messages.
+        Tally is a recurring automated text-messaging program that lets you log business expenses by text and receive expense confirmations, follow-up questions, reminders (missing receipts, monthly reviews, and tax deadlines), account notifications, and one-time login passcodes. Messages may arrive as SMS, RCS, or iMessage. By submitting your number on our site or texting Tally, you consent to receive these messages. Consent is not a condition of purchase. Message frequency varies based on your activity. Message &amp; data rates may apply. Reply HELP for help. Reply STOP to opt out at any time. Carriers are not liable for delayed or undelivered messages.
       </>
     ),
+  },
+  {
+    title: 'Beta, free access, and promotions',
+    body: <>Tally is in a private beta and is free while we build. We may introduce paid plans later; we will tell you before any charge, and you can choose not to subscribe. A &ldquo;free for life&rdquo; or lifetime offer means free access to Tally for as long as we offer the service, for the account that redeemed it. It cannot be transferred or exchanged for cash, and features may change over time.</>,
   },
   {
     title: 'Liability',
