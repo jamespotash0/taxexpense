@@ -13,7 +13,6 @@ import { Icon } from '@/components/AppIcons';
 import { ReceiptRow } from '@/components/ReceiptRow';
 import { formatMoney } from '@/lib/format';
 import { getI18n } from '@/i18n/server';
-import { fmt } from '@/i18n/config';
 
 export default async function AgencyCreatorPage({ params }: { params: Promise<{ orgId: string }> }) {
   const user = await getCurrentUser();
@@ -26,8 +25,6 @@ export default async function AgencyCreatorPage({ params }: { params: Promise<{ 
 
   const { t } = await getI18n();
   const d = t.app.dashboard;
-  const catLabel = (c: string | null): string =>
-    c && c in t.app.categories ? (t.app.categories as Record<string, string>)[c] : t.app.categories.uncategorized;
 
   const [summary, { rows }, owner] = await Promise.all([
     getMonthlySummary(orgId),
@@ -68,8 +65,6 @@ export default async function AgencyCreatorPage({ params }: { params: Promise<{ 
                 <ReceiptRow
                   r={r}
                   vendorFallback={d.unknownVendor}
-                  category={catLabel(r.category)}
-                  taxLine={r.deduction_percentage === 0 ? d.nonDeductible : fmt(d.pctDeductible, { pct: r.deduction_percentage ?? 100 })}
                   labels={t.app.badge}
                 />
               </li>

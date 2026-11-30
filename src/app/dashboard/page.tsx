@@ -1,4 +1,5 @@
-// Dashboard (TSNAP-038/039/044). One rail (month, to-do, export/review) + activity:
+// Dashboard (TSNAP-038/039/044). One rail (month, to-do, export/review) + activity rows of
+// Name, Amount, Date, Memo (+ a quiet IRC reference), matching the export:
 //  - Phone: rail stacks above an app-style feed grouped by month.
 //  - Desktop (lg+): rail on the left beside a ledger table grouped by month.
 // Server Component.
@@ -10,7 +11,7 @@ import { getOrgEntitlement } from '@/lib/subscription';
 import { getUserAgencyIds, getOrgAgencyId } from '@/lib/agency';
 import { AppShell } from '@/components/AppShell';
 import { Icon } from '@/components/AppIcons';
-import { ReceiptRow, ReceiptLedgerRow } from '@/components/ReceiptRow';
+import { ReceiptRow, ReceiptLedgerRow, LEDGER_COLS } from '@/components/ReceiptRow';
 import { MonthEndReview } from '@/components/MonthEndReview';
 import { listMonthEndRuns } from '@/lib/agents/month-end-review';
 import { formatMoney } from '@/lib/format';
@@ -30,8 +31,6 @@ export default async function DashboardPage({
   const { locale, t } = await getI18n();
   const d = t.app.dashboard;
   const dateLocale = locale === 'es' ? 'es-US' : 'en-US';
-  const catLabel = (c: string | null): string =>
-    c && c in t.app.categories ? (t.app.categories as Record<string, string>)[c] : t.app.categories.uncategorized;
 
   const FILTERS: { key: ReceiptFilter; label: string }[] = [
     { key: 'all', label: d.filterAll },
@@ -90,8 +89,6 @@ export default async function DashboardPage({
     r,
     href: `/receipts/${r.id}`,
     vendorFallback: d.unknownVendor,
-    category: `${catLabel(r.category)}${r.payment_account === 'business' ? ` · ${t.app.receipt.business}` : r.payment_account === 'personal' ? ` · ${t.app.receipt.personal}` : ''}`,
-    taxLine: r.deduction_percentage === 0 ? d.nonDeductible : fmt(d.pctDeductible, { pct: r.deduction_percentage ?? 100 }),
     labels: t.app.badge,
   });
 
@@ -183,7 +180,6 @@ export default async function DashboardPage({
     <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
       <div><dt className="text-muted">{d.deductible}</dt><dd className="num mt-0.5 text-base font-semibold">{formatMoney(summary.deductible_cents)}</dd></div>
       <div><dt className="text-muted">{d.receipts}</dt><dd className="num mt-0.5 text-base font-semibold">{summary.count}</dd></div>
-      <div><dt className="text-muted">{d.documented}</dt><dd className="num mt-0.5 text-base font-semibold">{summary.complete_count} <span className="font-medium text-muted">({completePct}%)</span></dd></div>
     </dl>
   );
 
@@ -202,7 +198,7 @@ export default async function DashboardPage({
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not navigation */}
       <a href="/api/receipts/export?format=csv" className={cls}><Icon name="download" size={16} />{d.exportCsv}</a>
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not navigation */}
-      <a href="/api/receipts/export?format=quickbooks" className={cls}><Icon name="download" size={16} />{d.quickbooks}</a>
+      <a href="/api/receipts/export?format=xlsx" className={cls}><Icon name="download" size={16} />{d.exportExcel}</a>
     </>
   );
 
@@ -270,12 +266,12 @@ export default async function DashboardPage({
 
                 {/* Desktop: month-by-month ledger */}
                 <div className="mt-6 hidden lg:block">
-                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_7.5rem_12rem_6.5rem] gap-4 border-b border-border px-3 pb-2 text-xs font-semibold text-muted">
+                  <div className={`${LEDGER_COLS} border-b border-border px-3 pb-2 text-xs font-semibold text-muted`}>
                     <span>{t.app.receipt.date}</span>
-                    <span>{t.app.receipt.vendor}</span>
-                    <span>{d.deductible}</span>
-                    <span>{d.colStatus}</span>
+                    <span>{d.colName}</span>
+                    <span>{d.colMemo}</span>
                     <span className="text-right">{d.colAmount}</span>
+                    <span className="text-right">{d.colIrc}</span>
                   </div>
                   {months.map((m) => (
                     <section key={m.key}>
@@ -286,7 +282,7 @@ export default async function DashboardPage({
                         </span>
                       </h3>
                       <ul className="divide-y divide-border">
-                        {m.rows.map((r) => <li key={r.id}><ReceiptLedgerRow {...rowProps(r)} taxLine={r.deduction_percentage === 0 ? d.nonDeductible : `${r.deduction_percentage ?? 100}%`} /></li>)}
+                        {m.rows.map((r) => <li key={r.id}><ReceiptLedgerRow {...rowProps(r)} /></li>)}
                       </ul>
                     </section>
                   ))}

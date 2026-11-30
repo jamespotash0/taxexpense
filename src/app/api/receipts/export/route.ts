@@ -1,25 +1,24 @@
-// GET /api/receipts/export?format=csv|quickbooks — download receipts as CSV (TSNAP-042/043).
+// GET /api/receipts/export?format=csv|xlsx — download receipts as CSV or Excel (TSNAP-042/043).
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/api';
 import { getAllReceiptsForExport } from '@/lib/receipts';
-import { toStandardCsv, toQuickbooksCsv } from '@/lib/csv';
+import { toCsv, toXlsx } from '@/lib/csv';
 import { todayISO } from '@/lib/format';
 
 export async function GET(req: Request): Promise<NextResponse> {
   const user = await requireUser();
   if (user instanceof NextResponse) return user;
 
-  const format = new URL(req.url).searchParams.get('format') === 'quickbooks' ? 'quickbooks' : 'csv';
+  const xlsx = new URL(req.url).searchParams.get('format') === 'xlsx';
   const receipts = await getAllReceiptsForExport(user.organization_id);
-  const body = format === 'quickbooks' ? toQuickbooksCsv(receipts) : toStandardCsv(receipts);
+  const filename = `tally-export-${todayISO()}.${xlsx ? 'xlsx' : 'csv'}`;
 
-  const date = todayISO();
-  const filename = `tally-export${format === 'quickbooks' ? '-quickbooks' : ''}-${date}.csv`;
-
-  return new NextResponse(body, {
+  return new NextResponse(xlsx ? new Uint8Array(await toXlsx(receipts)) : toCsv(receipts), {
     status: 200,
     headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Type': xlsx
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${filename}"`,
     },
   });

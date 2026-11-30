@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toStandardCsv, toQuickbooksCsv } from './csv';
+import { toCsv, toXlsx } from './csv';
 import type { ReceiptRow } from './receipts';
 
 function receipt(partial: Partial<ReceiptRow>): ReceiptRow {
@@ -18,50 +18,27 @@ function receipt(partial: Partial<ReceiptRow>): ReceiptRow {
   } as ReceiptRow;
 }
 
-test('standard CSV: header + escaped fields + dollar formatting', () => {
-  const csv = toStandardCsv([receipt({ flagged_for_cpa: true, needs_review: true })]);
-  const [header, row] = csv.split('\n');
-  assert.match(header, /^Date,Vendor,Amount,Category,IRC Section,Deductible Amount/);
-  assert.match(header, /Documentation Complete,Flagged for CPA,Needs Review$/);
-  assert.match(row, /340\.00/);
-  assert.match(row, /170\.00/);
-  assert.match(row, /"Q3, with ""the team"""/); // comma + quotes escaped
-  assert.match(row, /Yes,Yes,Yes$/); // documentation complete + flagged for CPA + needs review
+test('CSV: Date, Name, Amount, Memo, Category with escaping', () => {
+  const [header, row] = toCsv([receipt({})]).split('\n');
+  assert.equal(header, 'Date,Name,Amount,Memo,Category');
+  assert.equal(row, `2026-04-15,Morton's,340.00,"Q3, with ""the team""",Meals and Entertainment`);
 });
 
-test('standard CSV: empty fields render as a dash', () => {
-  const csv = toStandardCsv([
-    receipt({ business_purpose: null, attendees: null, notes: null, flagged_for_cpa: false, needs_review: false }),
-  ]);
-  const row = csv.split('\n')[1];
-  // Business Purpose, Attendees, Notes, Flagged for CPA, Needs Review are all empty → '-'.
-  assert.match(row, /,-,-,/); // consecutive empty fields become dashes
-  assert.match(row, /Yes,-,-$/); // documentation complete = Yes, then flagged + needs-review dashes
-});
-
-test('standard CSV: Receipt column reflects on-file / missing / waived (DEC-078)', () => {
-  const onFile = toStandardCsv([receipt({ photo_url: 'path/x.jpg', needs_receipt: false })]).split('\n')[1];
-  assert.match(onFile, /,On file,/);
-
-  const missing = toStandardCsv([receipt({ photo_url: null, needs_receipt: true, receipt_waived_at: null })]).split('\n')[1];
-  assert.match(missing, /,Missing,/);
-
-  const waived = toStandardCsv([
-    receipt({ photo_url: null, needs_receipt: true, receipt_waived_at: '2026-06-01T00:00:00Z' }),
-  ]).split('\n')[1];
-  assert.match(waived, /,None \(no receipt available\),/);
-});
-
-test('QuickBooks CSV: maps category to QBO account', () => {
-  const csv = toQuickbooksCsv([receipt({})]);
-  const [header, row] = csv.split('\n');
-  assert.equal(header, 'Date,Description,Amount,Account');
-  assert.match(row, /Meals and Entertainment$/);
+test('CSV: memo falls back to notes; IRC section never exported', () => {
+  const row = toCsv([receipt({ business_purpose: null, notes: 'site visit' })]).split('\n')[1];
+  assert.match(row, /,site visit,/);
+  assert.ok(!toCsv([receipt({})]).includes('274'));
 });
 
 test('CSV: text that starts like a formula is neutralized (export goes to a CPA spreadsheet)', () => {
-  const row = toStandardCsv([receipt({ vendor: '=HYPERLINK("http://x","y")', business_purpose: '@SUM(A1)' })]).split('\n')[1];
+  const row = toCsv([receipt({ vendor: '=HYPERLINK("http://x","y")', business_purpose: '@SUM(A1)' })]).split('\n')[1];
   assert.match(row, /'=HYPERLINK/);
   assert.match(row, /'@SUM/);
   assert.match(row, /,340\.00,/); // amounts untouched
+});
+
+test('xlsx: builds a real zip workbook', async () => {
+  const buf = await toXlsx([receipt({}), receipt({ transaction_date: null, vendor: null })]);
+  assert.ok(buf.length > 1000);
+  assert.equal(buf.subarray(0, 2).toString(), 'PK');
 });

@@ -1,5 +1,6 @@
-// One expense as a list row (dashboard + agency view). Success is quiet (a green check),
-// anything that needs the user is loud (an amber chip naming what's missing).
+// One expense as a list row (dashboard + agency view): Name, Amount, Date, Memo, the same four
+// fields the export carries. The IRC section rides along as a quiet on-screen reference only.
+// Anything that needs the user shows as an amber monogram (phone) or dot (desktop).
 import Link from 'next/link';
 import { Icon } from '@/components/AppIcons';
 import { formatMoney, formatDate } from '@/lib/format';
@@ -9,6 +10,8 @@ interface Row {
   vendor: string | null;
   amount_cents: number;
   transaction_date: string | null;
+  business_purpose?: string | null;
+  notes?: string | null;
   irc_section: string | null;
   substantiation_complete: boolean;
   needs_receipt: boolean;
@@ -18,49 +21,45 @@ interface Row {
 }
 
 interface Labels {
-  complete: string;
   needsReceipt: string;
   needsContext: string;
-  pending: string;
   review: string;
 }
 
-export function ReceiptRow({
-  r,
-  href,
-  vendorFallback,
-  category,
-  taxLine,
-  labels,
-}: {
+interface Props {
   r: Row;
   href?: string;
   vendorFallback: string;
-  category: string;
-  taxLine: string;
   labels: Labels;
-}) {
-  const vendor = r.vendor ?? vendorFallback;
-  const needs = !r.substantiation_complete && (r.needs_receipt || (r.substantiation_missing_fields?.length ?? 0) > 0);
+}
 
-  const status = r.substantiation_complete ? (
-    <span className="text-success-600" title={labels.complete}><Icon name="checkCircle" size={20} label={labels.complete} /></span>
-  ) : r.needs_receipt ? (
-    <span className="chip chip-need"><Icon name="receipt" size={14} /><span className="hidden sm:inline">{labels.needsReceipt}</span></span>
-  ) : needs ? (
-    <span className="chip chip-need"><Icon name="pen" size={14} /><span className="hidden sm:inline">{labels.needsContext}</span></span>
-  ) : (
-    <span className="chip chip-muted"><Icon name="clock" size={14} /><span className="hidden sm:inline">{labels.pending}</span></span>
-  );
-  // On phones the chip shrinks to its icon, so the words move into the text column.
-  const needLabel = r.substantiation_complete ? null : r.needs_receipt ? labels.needsReceipt : needs ? labels.needsContext : labels.pending;
+/** What still needs the user, or null. */
+function needLabel(r: Row, labels: Labels): string | null {
+  if (r.substantiation_complete) return null;
+  if (r.needs_receipt) return labels.needsReceipt;
+  return (r.substantiation_missing_fields?.length ?? 0) > 0 ? labels.needsContext : null;
+}
+
+const memoOf = (r: Row) => r.business_purpose || r.notes || null;
+
+function ReviewEye({ r, labels }: { r: Row; labels: Labels }) {
+  if (!r.needs_review) return null;
+  const label = r.review_reason ? `${labels.review}: ${r.review_reason}` : labels.review;
+  return <span className="shrink-0 text-warning-700" title={label}><Icon name="eye" size={16} label={label} /></span>;
+}
+
+/** Phone feed row. */
+export function ReceiptRow({ r, href, vendorFallback, labels }: Props) {
+  const vendor = r.vendor ?? vendorFallback;
+  const need = needLabel(r, labels);
+  const memo = memoOf(r);
 
   const body = (
     <>
       <span
         aria-hidden="true"
         className={`flex size-11 shrink-0 items-center justify-center rounded-full text-[1.0625rem] font-bold ${
-          needs ? 'bg-warning-50 text-warning-700' : 'bg-fill text-foreground'
+          need ? 'bg-warning-50 text-warning-700' : 'bg-fill text-foreground'
         }`}
       >
         {vendor.trim().charAt(0).toUpperCase() || '·'}
@@ -68,26 +67,17 @@ export function ReceiptRow({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[0.9375rem] font-semibold">{vendor}</span>
-          {r.needs_review && (
-            <span className="text-warning-700" title={r.review_reason ? `${labels.review}: ${r.review_reason}` : labels.review}>
-              <Icon name="eye" size={16} label={r.review_reason ? `${labels.review}: ${r.review_reason}` : labels.review} />
-            </span>
-          )}
+          <ReviewEye r={r} labels={labels} />
         </span>
         <span className="mt-0.5 block truncate text-[0.8125rem] text-muted">
-          {formatDate(r.transaction_date)} · {category}
+          <span className="num">{formatDate(r.transaction_date)}</span>
+          {memo ? ` · ${memo}` : ''}
         </span>
-        {needLabel && (
-          <span className={`mt-0.5 block text-xs font-semibold sm:hidden ${needs ? 'text-warning-700' : 'text-muted'}`}>{needLabel}</span>
-        )}
-        <span className="mt-0.5 block truncate text-xs text-muted">
-          {taxLine}
-          {r.irc_section ? ` · §${r.irc_section}` : ''}
-        </span>
+        {need && <span className="mt-0.5 block text-xs font-semibold text-warning-700">{need}</span>}
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1.5">
+      <span className="flex shrink-0 flex-col items-end gap-0.5">
         <span className="num text-[0.9375rem] font-semibold">{formatMoney(r.amount_cents)}</span>
-        {status}
+        {r.irc_section && <span className="num text-xs text-muted">§{r.irc_section}</span>}
       </span>
     </>
   );
@@ -100,52 +90,24 @@ export function ReceiptRow({
   );
 }
 
-/** Desktop ledger row: one line per expense, aligned to the dashboard's column header. */
-export function ReceiptLedgerRow({
-  r,
-  href,
-  vendorFallback,
-  category,
-  taxLine,
-  labels,
-}: {
-  r: Row;
-  href: string;
-  vendorFallback: string;
-  category: string;
-  taxLine: string;
-  labels: Labels;
-}) {
-  const needs = !r.substantiation_complete && (r.needs_receipt || (r.substantiation_missing_fields?.length ?? 0) > 0);
-  const status = r.substantiation_complete ? (
-    <span className="chip chip-done"><Icon name="checkCircle" size={14} />{labels.complete}</span>
-  ) : r.needs_receipt ? (
-    <span className="chip chip-need"><Icon name="receipt" size={14} />{labels.needsReceipt}</span>
-  ) : needs ? (
-    <span className="chip chip-need"><Icon name="pen" size={14} />{labels.needsContext}</span>
-  ) : (
-    <span className="chip chip-muted"><Icon name="clock" size={14} />{labels.pending}</span>
-  );
+/** Desktop ledger grid, shared by the header row and every ledger row. */
+export const LEDGER_COLS = 'grid grid-cols-[5.5rem_minmax(0,14rem)_minmax(0,1fr)_7rem_4.5rem] gap-4';
+
+/** Desktop ledger row: Date, Name, Memo, Amount, then the quiet IRC reference. */
+export function ReceiptLedgerRow({ r, href, vendorFallback, labels }: Props & { href: string }) {
+  const need = needLabel(r, labels);
+  const memo = memoOf(r);
   return (
-    <Link
-      href={href}
-      className="row-press grid grid-cols-[4.5rem_minmax(0,1fr)_7.5rem_12rem_6.5rem] items-center gap-4 rounded-xl px-3 py-3 text-sm"
-    >
+    <Link href={href} className={`row-press ${LEDGER_COLS} items-center rounded-xl px-3 py-3 text-sm`}>
       <span className="num text-muted">{formatDate(r.transaction_date)}</span>
-      <span className="min-w-0">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate font-semibold text-[0.9375rem]">{r.vendor ?? vendorFallback}</span>
-        {r.needs_review && (
-          <span className="text-warning-700" title={r.review_reason ? `${labels.review}: ${r.review_reason}` : labels.review}>
-            <Icon name="eye" size={16} label={r.review_reason ? `${labels.review}: ${r.review_reason}` : labels.review} />
-          </span>
-        )}
+      <span className="flex min-w-0 items-center gap-2">
+        {need && <span className="size-2 shrink-0 rounded-full bg-warning-500" title={need} role="img" aria-label={need} />}
+        <span className="truncate text-[0.9375rem] font-semibold">{r.vendor ?? vendorFallback}</span>
+        <ReviewEye r={r} labels={labels} />
       </span>
-      <span className="mt-0.5 block truncate text-[0.8125rem] text-muted">{category}</span>
-      </span>
-      <span className="num truncate text-muted">{taxLine}{r.irc_section ? ` · §${r.irc_section}` : ''}</span>
-      <span className="min-w-0">{status}</span>
+      <span className={`truncate ${memo ? '' : 'text-muted'}`}>{memo ?? '-'}</span>
       <span className="num text-right text-[0.9375rem] font-semibold">{formatMoney(r.amount_cents)}</span>
+      <span className="num text-right text-xs text-muted">{r.irc_section ? `§${r.irc_section}` : ''}</span>
     </Link>
   );
 }

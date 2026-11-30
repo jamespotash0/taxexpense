@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { requireUser, jsonError, serverError, requirePaidQuota } from '@/lib/api';
 import { getMonthlySummary, getAllReceiptsForExport } from '@/lib/receipts';
-import { toStandardCsv } from '@/lib/csv';
+import { toCsv } from '@/lib/csv';
 import { sendEmail } from '@/lib/email';
 import { formatMoney } from '@/lib/format';
 
@@ -27,8 +27,15 @@ export async function POST(): Promise<NextResponse> {
 
     const monthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const who = (user.full_name ?? 'A Tally user').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const csv = toStandardCsv(receipts);
-    const flaggedCount = receipts.filter((r) => r.flagged_for_cpa).length;
+    const csv = toCsv(receipts);
+    const flaggedRows = receipts.filter((r) => r.flagged_for_cpa);
+    const flaggedCount = flaggedRows.length;
+    // The export no longer has a "Flagged for CPA" column, so name the flagged items in the email.
+    const flagged = flaggedRows
+      .slice(0, 10)
+      .map((r) => `${r.vendor ?? 'Unknown'} ${formatMoney(r.amount_cents)}${r.transaction_date ? ` (${r.transaction_date})` : ''}`)
+      .join(', ')
+      .replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     const html = `
       <div style="font-family:system-ui,sans-serif;max-width:560px">
@@ -42,7 +49,7 @@ export async function POST(): Promise<NextResponse> {
         </table>
         <p style="color:#555;font-size:14px;margin-top:16px">A full CSV of all expenses is attached.${
           flaggedCount > 0
-            ? ` <b>${flaggedCount} item${flaggedCount === 1 ? '' : 's'} flagged for your review</b>. See the "Flagged for CPA" column.`
+            ? ` <b>${flaggedCount} item${flaggedCount === 1 ? '' : 's'} flagged for your review</b>: ${flagged}.`
             : ''
         }</p>
         <p style="color:#999;font-size:12px;margin-top:16px">This is a recordkeeping export, not tax advice.</p>
