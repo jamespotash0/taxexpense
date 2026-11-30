@@ -3,7 +3,7 @@
 // the turn interpreter's job now: unit tests in turn.test.ts, live replay in scripts/eval/turns.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasExpenseSignal, summarizeExtra, formatBatchNote } from './sms-handler';
+import { hasExpenseSignal, summarizeExtra, formatBatchNote, isEmojiOnly } from './sms-handler';
 import type { ParsedAdditionalExpense } from './ocr';
 
 // hasExpenseSignal — the gibberish guard. A parsed text with NO amount/miles/vendor/purpose/
@@ -68,4 +68,9 @@ test('formatBatchNote: singular phrasing + dashboard pointer when an extra is in
   assert.ok(note.includes('I also logged one more:'), note);
   assert.ok(note.includes('documentation complete'), note); // approved copy, never "audit-ready"
   assert.ok(note.includes('https://tallywhy.com'), note);
+});
+
+test('isEmojiOnly: bare acknowledgements, not words or amounts', () => {
+  for (const t of ['👍', '👍🏽', ' 🙏 ', '😂😂', '❤️', '👨‍💻', '✅']) assert.equal(isEmojiOnly(t), true, t);
+  for (const t of ['', 'ok', '👍 thanks', '$20 🍕', '7', 'lunch']) assert.equal(isEmojiOnly(t), false, t);
 });

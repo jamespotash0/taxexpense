@@ -45,8 +45,8 @@ export function addOneMonth(date: string): string {
   return `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
 }
 
-const AFFIRM_RE = /^\s*(?:(?:y|ye|yes|yep|yup|yeah|ya|sure|ok|okay|confirm|confirmed|log it|do it)\b|👍|✅)/i;
-const NEGATE_RE = /^\s*(n|no|nope|nah|skip|didn'?t|did not|not this|cancel)\b/i;
+const AFFIRM_RE = /^\s*(?:(?:y|ye|yes|yep|yup|yeah|ya|sure|ok|okay|confirm|confirmed|log it|do it)\b|👍|👌|✅|🙏)/iu;
+const NEGATE_RE = /^\s*(?:(?:n|no|nope|nah|skip|didn'?t|did not|not this|cancel)\b|👎|❌)/iu;
 
 /** True when a reply clearly means "yes, log it". */
 export function isAffirmative(text: string): boolean {

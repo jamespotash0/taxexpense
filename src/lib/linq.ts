@@ -200,6 +200,58 @@ export function parseLinqInbound(event: LinqEvent): InboundMessage | null {
   return { from, body, numMedia: mediaUrls.length, mediaUrls, channel: 'sms', linq };
 }
 
+/** The text of one Linq message (e.g. ours that a user tapbacked). '' on any failure. */
+export async function getLinqMessageText(messageId: string): Promise<string> {
+  const res = await fetch(`${LINQ_API}/messages/${encodeURIComponent(messageId)}`, { headers: headers() }).catch(() => null);
+  if (!res?.ok) {
+    log.warn('linq_get_message_failed', { status: res?.status ?? null });
+    return '';
+  }
+  const data = (await res.json().catch(() => ({}))) as { message?: { parts?: LinqPart[] }; parts?: LinqPart[] };
+  const parts = data.message?.parts ?? data.parts ?? [];
+  return parts.filter((p) => p.type === 'text' && p.value).map((p) => p.value).join('\n');
+}
+
+/** A user's tapback / emoji reaction on one of our messages, read as a reply (`reaction.added`). */
+export interface LinqReaction {
+  from: string;
+  chatId: string;
+  /** The message they reacted to (one of ours). */
+  messageId: string;
+  /** What the reaction says: yes (👍 ❤️), no (👎), or why (❓). */
+  answer: 'yes' | 'no' | 'why';
+}
+
+const YES_EMOJI = /^(👍|❤️|♥️|👌|✅|🙏|💯|🫡|✔️)/u;
+const NO_EMOJI = /^(👎|❌|🚫|🙅)/u;
+
+/** Laugh, !!, stickers and other emoji are acknowledgements, not answers → null. Pure. */
+export function parseLinqReaction(event: { event_type?: string; data?: unknown }): LinqReaction | null {
+  if (event.event_type !== 'reaction.added') return null;
+  const d = event.data as {
+    is_from_me?: boolean;
+    reaction_type?: string;
+    custom_emoji?: string | null;
+    chat_id?: string;
+    message_id?: string;
+    from?: string;
+    from_handle?: { handle?: string };
+  } | undefined;
+  if (!d || d.is_from_me) return null;
+  const from = d.from_handle?.handle ?? d.from;
+  if (!from || !d.chat_id || !d.message_id) return null;
+  const emoji = d.custom_emoji?.trim() ?? '';
+  const answer =
+    d.reaction_type === 'like' || d.reaction_type === 'love' || (d.reaction_type === 'custom' && YES_EMOJI.test(emoji))
+      ? 'yes'
+      : d.reaction_type === 'dislike' || (d.reaction_type === 'custom' && NO_EMOJI.test(emoji))
+        ? 'no'
+        : d.reaction_type === 'question'
+          ? 'why'
+          : null;
+  return answer ? { from, chatId: d.chat_id, messageId: d.message_id, answer } : null;
+}
+
 /** A user edited one of their texts in iMessage (`message.edited`, inbound only). */
 export interface LinqEdit {
   from: string;

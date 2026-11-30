@@ -3,14 +3,15 @@
 //
 // 1. Verify the Standard Webhooks signature over the RAW body (Jordan: non-negotiable).
 // 2. Route by event: message.received → the normal handler; message.edited → correct the receipt
-//    that message created (DEC-087); message.failed → log it so a lost reply is visible.
+//    that message created (DEC-087); reaction.added → a tapback on our open question is a yes/no
+//    (DEC-117); message.failed → log it so a lost reply is visible.
 //    Everything else is acked and ignored.
 // 3. Ack 200 immediately and process in after(): Linq retries anything not acked within 10s,
 //    and OCR + Sonnet can take longer, which would otherwise log duplicate expenses.
 
 import { NextResponse, after } from 'next/server';
-import { verifyLinqSignature, parseLinqInbound, parseLinqEdit, showReadAndTyping, type LinqEvent } from '@/lib/linq';
-import { handleInboundSms, handleInboundEdit } from '@/lib/sms-handler';
+import { verifyLinqSignature, parseLinqInbound, parseLinqEdit, parseLinqReaction, showReadAndTyping, type LinqEvent } from '@/lib/linq';
+import { handleInboundSms, handleInboundEdit, handleInboundReaction } from '@/lib/sms-handler';
 import { optionalEnv } from '@/lib/env';
 import { claimWebhookEvent } from '@/lib/idempotency';
 import { log } from '@/lib/log';
@@ -69,6 +70,18 @@ export async function POST(req: Request): Promise<NextResponse> {
         await handleInboundEdit(edit);
       } catch (err) {
         log.error('inbound_edit_uncaught', { message: err instanceof Error ? err.message : 'unknown' });
+      }
+    });
+    return new NextResponse('', { status: 200 });
+  }
+
+  const reaction = parseLinqReaction(parsed);
+  if (reaction) {
+    after(async () => {
+      try {
+        await handleInboundReaction(reaction);
+      } catch (err) {
+        log.error('inbound_reaction_uncaught', { message: err instanceof Error ? err.message : 'unknown' });
       }
     });
     return new NextResponse('', { status: 200 });

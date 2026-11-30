@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { verifyLinqSignature, parseLinqInbound, parseLinqEdit, sendLinq, addLinqContact } from './linq';
+import { verifyLinqSignature, parseLinqInbound, parseLinqEdit, parseLinqReaction, sendLinq, addLinqContact } from './linq';
 
 const keyBytes = Buffer.from('test-signing-key-bytes');
 process.env.LINQ_WEBHOOK_SECRET = `whsec_${keyBytes.toString('base64')}`;
@@ -149,4 +149,24 @@ test('addLinqContact: already on the list (409) counts as success; no org id ski
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('parseLinqReaction: tapbacks and emoji become yes / no / why; acks and our own are ignored', () => {
+  const ev = (data: Record<string, unknown>) =>
+    parseLinqReaction({
+      event_type: 'reaction.added',
+      data: { is_from_me: false, chat_id: 'chat-1', message_id: 'out-1', from_handle: { handle: '+14155551234' }, ...data },
+    });
+  assert.deepEqual(ev({ reaction_type: 'like' }), { from: '+14155551234', chatId: 'chat-1', messageId: 'out-1', answer: 'yes' });
+  assert.equal(ev({ reaction_type: 'love' })?.answer, 'yes');
+  assert.equal(ev({ reaction_type: 'dislike' })?.answer, 'no');
+  assert.equal(ev({ reaction_type: 'question' })?.answer, 'why');
+  assert.equal(ev({ reaction_type: 'custom', custom_emoji: '👍🏽' })?.answer, 'yes');
+  assert.equal(ev({ reaction_type: 'custom', custom_emoji: '👎' })?.answer, 'no');
+  assert.equal(ev({ reaction_type: 'custom', custom_emoji: '🔥' }), null);
+  assert.equal(ev({ reaction_type: 'laugh' }), null);
+  assert.equal(ev({ reaction_type: 'emphasize' }), null);
+  assert.equal(ev({ reaction_type: 'sticker' }), null);
+  assert.equal(ev({ reaction_type: 'like', is_from_me: true }), null); // our own tapback echoing back
+  assert.equal(parseLinqReaction({ event_type: 'reaction.removed', data: { reaction_type: 'like' } }), null);
 });

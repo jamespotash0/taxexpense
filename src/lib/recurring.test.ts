@@ -32,7 +32,7 @@ test('addOneMonth: leap February', () => {
 });
 
 test('isAffirmative: clear yeses', () => {
-  for (const t of ['Y', 'yes', 'Yep', 'yeah', 'sure', 'ok', 'log it', '👍']) {
+  for (const t of ['Y', 'yes', 'Yep', 'yeah', 'sure', 'ok', 'log it', '👍', '👍🏽', '👌']) {
     assert.equal(isAffirmative(t), true, t);
   }
 });
@@ -44,7 +44,7 @@ test('isAffirmative: not a yes', () => {
 });
 
 test('isNegative: clear nos', () => {
-  for (const t of ['N', 'no', 'nope', 'skip', "didn't", 'cancel']) {
+  for (const t of ['N', 'no', 'nope', 'skip', "didn't", 'cancel', '👎', '👎🏻']) {
     assert.equal(isNegative(t), true, t);
   }
 });

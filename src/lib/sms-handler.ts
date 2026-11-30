@@ -6,7 +6,7 @@ import { normalizeToE164 } from './phone';
 import { getOrCreateUserByPhone, getUserByPhone, touchLastActive, updateUser, resolveJoinConsent, type AppUser } from './users';
 import { notifyAdminNewSignup } from './admin-notify';
 import { billingLive } from './pricing';
-import { loadTurnContext, interpretTurn, canSkipInterpreter, type TurnContext, type TurnDecision } from './turn';
+import { loadTurnContext, interpretTurn, canSkipInterpreter, isAnythingOpen, type TurnContext, type TurnDecision } from './turn';
 import { logConversation, isNewestInbound, getPendingContext, countRecentInbound, getPendingAmount, getPendingDuplicate, type ContextState, type PendingContext } from './conversations';
 import { getSubstantiationRule } from './substantiation';
 import { categoryLabel } from './categories';
@@ -26,7 +26,7 @@ import { ensureBusinessProfile } from './businessProfile';
 import { routeDecision, routeFastPath, resolveFlagChoice, resolveContextChoice } from './router';
 import { subscribeUrl } from './subscribe-link';
 import { getReceipt, waiveReceipt, updateReceipt, getReceiptBySourceMessage } from './receipts';
-import { reactLinq, shareContactCard, type SendOptions } from './linq';
+import { reactLinq, shareContactCard, getLinqMessageText, type SendOptions } from './linq';
 import { DEFAULT_AGENT_NAME } from './prompts';
 import { todayISO } from './format';
 import {
@@ -44,7 +44,7 @@ import {
   type RecurringRow,
 } from './recurring';
 import type { ExpenseInput } from './categorize';
-import { sendMessage, type Channel } from './twilio';
+import { sendMessage, stripDashes, type Channel } from './twilio';
 import { getOrgEntitlement, isLifetimePromoCode, claimLifetimePromo } from './subscription';
 import { getUsageCounts, decideUsage, ANNUAL_RECEIPT_QUOTA, type UsageDecision } from './usage';
 import { PUBLIC_ENV, optionalEnv } from './env';
@@ -239,6 +239,11 @@ export function duplicateAnswer(text: string): 'yes' | 'no' | null {
   if (isAffirmative(text)) return 'yes';
   if (isNegative(text) || /\b(same|dup(e|licate)?|already)\b/i.test(text)) return 'no';
   return null;
+}
+
+/** Only emoji (incl. skin tones / ZWJ sequences), no words or digits. Pure. */
+export function isEmojiOnly(text: string): boolean {
+  return /^[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️\s]+$/u.test(text);
 }
 
 async function handleTextAsNewExpense(user: AppUser, body: string): Promise<ProcessResult> {
@@ -527,6 +532,10 @@ async function handleExpenseFlow(user: AppUser, msg: InboundMessage): Promise<Pr
       if (optin) return optin;
     }
   }
+
+  // A bare emoji ("👍", "🙏", "😂") with nothing open is an acknowledgement: no reply (DEC-117).
+  // An empty smsText is skipped by the send loop.
+  if (isEmojiOnly(text) && !isAnythingOpen(open)) return { smsText: '', receiptId: null, contextState: null };
 
   const fast = await routeFastPath(user, text);
   if (fast) return fast;
@@ -900,6 +909,42 @@ export async function handleInboundEdit(edit: { from: string; messageId: string;
     contextState: result.contextState,
     pendingData: result.pendingData,
   });
+}
+
+/** Whitespace/dash-insensitive form, so our stored text matches what Linq delivered. Pure. */
+const normText = (s: string) => stripDashes(s).replace(/\s+/g, ' ').trim();
+
+/**
+ * A tapback / emoji reaction on one of our texts (DEC-117). Only a reaction on our NEWEST message
+ * counts, and only as an answer to what that message asked: 👍/❤️ = yes, 👎 = no to a yes/no question
+ * (verify, track monthly, renewal, possible duplicate), ❓ = "why?". Everything else (a ❤️ on a log
+ * confirmation, 😂, a tapback on an old message, 👍 on an open "who was it with?") is just an
+ * acknowledgement: no reply. A real answer runs through the normal handler as "yes" / "no" / "why?".
+ */
+export async function handleInboundReaction(r: { from: string; chatId: string; messageId: string; answer: 'yes' | 'no' | 'why' }): Promise<void> {
+  const phone = normalizeToE164(r.from);
+  const user = phone ? await getUserByPhone(phone) : null;
+  if (!phone || !user || user.sms_opted_out_at || !user.onboarding_completed) return;
+
+  const ctx = await loadTurnContext(user);
+  const yesNoOpen =
+    ctx.open.question?.contextState === 'awaiting_confirm' ||
+    ctx.open.question?.contextState === 'awaiting_recurring_optin' ||
+    !!ctx.open.renewal ||
+    !!(await getPendingDuplicate(user.id));
+  if (r.answer === 'why' ? !isAnythingOpen(ctx.open) : !yesNoOpen) return;
+
+  // Was it our newest message? (A ❤️ on yesterday's log isn't a yes to today's question.)
+  const lastOut = [...ctx.messages].reverse().find((m) => m.direction === 'outbound');
+  const reacted = normText(await getLinqMessageText(r.messageId));
+  if (!lastOut || !reacted || !normText(lastOut.text).includes(reacted)) {
+    log.info('reaction_ignored', { user: user.id, reason: 'not_newest' });
+    return;
+  }
+
+  log.info('reaction_as_answer', { user: user.id, answer: r.answer });
+  // No linq ids: the reacted id is OUR message, so don't thread/tapback/edit-link against it.
+  await handleInboundSms({ from: r.from, body: r.answer === 'why' ? 'why?' : r.answer, numMedia: 0, mediaUrls: [], channel: 'sms' });
 }
 
 function errMsg(err: unknown): string {
