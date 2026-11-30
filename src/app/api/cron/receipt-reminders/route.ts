@@ -11,9 +11,9 @@
 // counter (bumpReceiptReminderCounts) so a receipt drops out after the cap.
 //
 // CADENCE NOTE (Hobby plan): Vercel's Hobby tier only runs crons once per day and
-// can't express a weekly schedule, so vercel.json schedules this DAILY ("0 17 * * *")
+// can't express a weekly schedule, so vercel.json schedules this DAILY ("0 18 * * *", 8am in Hawaii)
 // and we gate to Mondays here to preserve the intended weekly cadence. On Pro, set the
-// schedule back to "0 17 * * 1" and the guard becomes a no-op (it'll still only run Mon).
+// schedule back to "0 18 * * 1" and the guard becomes a no-op (it'll still only run Mon).
 
 import { NextResponse } from 'next/server';
 import { requireCron, jsonError } from '@/lib/api';
@@ -26,6 +26,7 @@ import {
   type ReminderCandidate,
 } from '@/lib/receipts';
 import { draftPendingMonthEndReviews, previousMonth } from '@/lib/agents/month-end-review';
+import { sendTaxDeadlineReminders } from '@/lib/tax-reminders';
 
 // Month-end review auto-drafts piggyback on this daily cron (Hobby plan = 2 crons max). Each review
 // is ~30s of agent time, so give the function room and stop starting new ones well before the limit.
@@ -40,7 +41,7 @@ const MIN_AGE_HOURS = 24;
 // nagging. The last nudge tells the user we're stopping; the gap then lives on the dashboard/export.
 const RECEIPT_REMINDER_CAP = 4;
 // Weekly cadence preserved on a daily cron: only send on Mondays (UTC). The cron fires
-// at 17:00 UTC, so the day never straddles a boundary here.
+// at 18:00 UTC, so the day never straddles a boundary here.
 const WEEKLY_RUN_DAY = 1; // 0=Sun … 1=Mon
 
 /** Compose the per-user nudge. `lastNudge` switches to the explicit "I'll stop asking" copy when
@@ -75,8 +76,16 @@ export async function GET(req: Request): Promise<NextResponse> {
     }
   }
 
+  // Tax-deadline texts piggyback here too (DEC-121); a no-op on non-reminder days.
+  let tax: { sent: number } | undefined;
+  try {
+    tax = await sendTaxDeadlineReminders(new Date());
+  } catch (err) {
+    log.error('tax_deadline_reminders_failed', { message: err instanceof Error ? err.message : 'unknown' });
+  }
+
   if (new Date().getUTCDay() !== WEEKLY_RUN_DAY) {
-    return NextResponse.json({ ok: true, reminded: 0, skipped: 'not_weekly_run_day', monthEnd });
+    return NextResponse.json({ ok: true, reminded: 0, skipped: 'not_weekly_run_day', monthEnd, tax });
   }
 
   const admin = getSupabaseAdmin();

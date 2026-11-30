@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(billingLive() ? [{ path: '/pricing', priority: 0.8 }] : []),
     { path: '/privacy', priority: 0.3 },
     { path: '/terms', priority: 0.3 },
+    { path: '/tax-season', priority: 0.6 },
   ];
 
   // Public IRC reference pages (/irc/[section]). A DB hiccup drops them, not the whole sitemap.

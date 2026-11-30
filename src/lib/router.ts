@@ -11,6 +11,7 @@
 //   • Tax-advice / tax-owed questions are refused with a CPA deferral (CLAUDE.md #1/#7).
 //   • On any classifier failure or low confidence → treat as capture (the core path).
 
+import { matchTaxQuestion, taxQuestionReply, taxGroup } from './tax-deadlines';
 import { claudeText } from './llm';
 import { HAIKU_MODEL } from './claude';
 import { PUBLIC_ENV } from './env';
@@ -171,6 +172,7 @@ What Tally can do:
 - Answer questions about what you've logged: totals, category breakdowns, recent charges, a year review.
 - Flag an expense for your CPA by text ("flag the $48 lunch").
 - Export CSV or QuickBooks files, and email your accountant — both from your dashboard.
+- Tax season info: key federal dates for your business type, estimated taxes, extensions, 1099s, and links to your state's tax and business offices, at tallywhy.com/tax-season. Tally texts a heads-up before federal deadlines. It shares information and links only; it does not file anything or help prepare returns.
 
 What Tally does NOT do: give tax advice, file taxes, or link to your bank.
 
@@ -492,6 +494,9 @@ async function answerCapability(text: string): Promise<ProcessResult> {
  *  messages. Null = not one of these. */
 export async function routeFastPath(user: AppUser, text: string): Promise<ProcessResult | null> {
   if (isFlagRequest(text)) return flagForCpa(user, text);
+  // "When are taxes due?" / extensions / 1099s: dates and links from code, never the model (DEC-121).
+  const taxQ = matchTaxQuestion(text);
+  if (taxQ) return reply(taxQuestionReply(taxQ, taxGroup(user.entity_type), new Date(), appBase()));
   const nameMsg = matchAgentNameMessage(text);
   return nameMsg ? agentNameReply(user, nameMsg) : null;
 }
