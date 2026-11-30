@@ -31,6 +31,8 @@ import { HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './claude';
 import { logAiEvent, type AskReason } from './ai-events';
 import { CLARIFICATION_PROMPT, CORRECTION_PROMPT, RECEIPT_ATTACHMENT_PROMPT } from './prompts';
 import { storePhotoBuffer, type OcrResult } from './ocr';
+import { createRecurringFromReceipt, hasRecurring } from './recurring';
+import { todayISO } from './format';
 
 /**
  * A model-proposed category change, accepted only when it's a real category. An invented label
@@ -460,7 +462,16 @@ interface ClarificationResponse {
   };
   category_change_needed: boolean;
   new_category: string | null;
+  make_recurring?: boolean;
   confirmation_message: string;
+}
+
+/** "Log it every month, it's a lease" mid-thread → actually create the monthly template the reply
+ *  promises (the YES-to-offer path is the only other way in). Skips if one already exists. */
+async function maybeMakeRecurring(parsed: ClarificationResponse, receipt: ReceiptRow): Promise<void> {
+  if (parsed.make_recurring !== true || !receipt.vendor) return;
+  if (await hasRecurring(receipt.organization_id, receipt.vendor, receipt.amount_cents)) return;
+  await createRecurringFromReceipt(receipt, todayISO());
 }
 
 // Like a clarification, but a correction may also fix the AMOUNT ("actually it was $200") — the
@@ -528,6 +539,7 @@ export async function processClarification(
     category,
     ...patch,
   });
+  await maybeMakeRecurring(parsed, { ...receipt, ...merged, category });
 
   const ack = noCheckmark(parsed.confirmation_message);
   return {
@@ -609,6 +621,7 @@ export async function processCorrection(
     category,
     ...patch,
   });
+  await maybeMakeRecurring(parsed, { ...receipt, ...merged, amount_cents: amountCents, category });
 
   // Correction-rate metric (DEC-065): each correction is an error-driven extra round trip (a
   // Sonnet call + outbound SMS). Tracking how often we're corrected — and how often the fix flips

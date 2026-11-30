@@ -79,10 +79,8 @@ export function normalizeCategoryResult(raw: {
   };
 }
 
-// The not-advice + CPA deferral — the LEGAL control (CLAUDE.md rules 5/7). Lives in ONE place so
-// the floor is a single source of truth the test can assert against. Appended in code on EVERY
-// tax-guidance reply (DEC-065b-i / Jordan) — never left to the model.
-export const DISCLAIMER_LINE = 'Suggestion, not advice. Confirm with your CPA.';
+// The not-advice line now lives in prompts.ts and is sent ONCE, at the end of onboarding (DEC-111).
+export { DISCLAIMER_LINE } from './prompts';
 
 /**
  * The INLINE IRC citation woven into the body where the section is referenced — e.g.
@@ -95,21 +93,6 @@ export function ircCitation(opts: { sectionId: string | null; appUrl?: string })
   if (!opts.sectionId) return null;
   const base = opts.appUrl || PUBLIC_ENV.appUrl || 'https://tallywhy.com';
   return `§${opts.sectionId} (${base}/irc/${opts.sectionId})`;
-}
-
-/**
- * Append the legal disclaimer (DEC-065b-i, narrowed by DEC-109). Added in code, never by the model.
- * Routine logs skip it; it rides on strict-category logs (meals, travel, gifts, vehicle), where the
- * deduction rules are the closest thing to advice. Welcome, HELP and tax-question replies carry
- * their own not-advice line. Pure + testable.
- */
-export function withDisclaimer(message: string): string {
-  return `${message.trimEnd()}\n\n${DISCLAIMER_LINE}`;
-}
-
-/** DEC-109: disclaimer only on strict-substantiation categories. */
-export function disclaimerIfStrict(message: string, level: 'strict' | 'general'): string {
-  return level === 'strict' ? withDisclaimer(message) : message;
 }
 
 function expenseSummary(input: ExpenseInput): string {
@@ -248,6 +231,5 @@ export async function composeResponse(args: {
   if (citation && !message.includes(`/irc/${sectionId}`)) {
     message = `${message.trimEnd()} ${citation}`;
   }
-  // The not-advice + CPA deferral is appended in code (never model-dependent), strict categories only.
-  return disclaimerIfStrict(message, rule.substantiation_level);
+  return message;
 }
