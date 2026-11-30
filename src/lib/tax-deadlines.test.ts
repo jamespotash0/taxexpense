@@ -66,3 +66,11 @@ test('deadline reply lists dates for the user type with the page link', () => {
   assert.match(m, /Mar 15: S-corp return \(Form 1120-S\)/);
   assert.match(m, /tax-season\?type=s_corp/);
 });
+
+test('extension reply says when to request it, per business type', () => {
+  const day = d('2027-02-10');
+  assert.match(taxQuestionReply('extension', 'individual', day, 'https://x'), /Form 4868 by the original due date, Apr 15\./);
+  assert.match(taxQuestionReply('extension', 's_corp', day, 'https://x'), /Form 7004 for the S-corp by Mar 15, and Form 4868 for your personal return by Apr 15/);
+  assert.match(taxQuestionReply('extension', 'c_corp', day, 'https://x'), /Form 7004 by the original due date, Apr 15/);
+  assert.match(taxQuestionReply('extension', 'individual', day, 'https://x'), /not to pay/);
+});

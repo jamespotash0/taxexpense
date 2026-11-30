@@ -73,10 +73,10 @@ function content(g: TaxGroup): { id: string; label: string; body: string; links:
       label: 'Extensions',
       body:
         g === 'individual'
-          ? 'Form 4868 gives you until October 15 to file. It doesn’t give you more time to pay: tax you owe is still due April 15, and interest and penalties can apply after that.'
+          ? 'Request an extension by the original due date, April 15, with Form 4868. It’s automatic, no reason needed, and gives you until October 15 to file. It doesn’t give you more time to pay: estimate what you owe and pay it by April 15, or interest and penalties can apply. If you pay electronically by April 15 and mark the payment as an extension, that counts as your request.'
           : g === 's_corp'
-            ? 'Form 7004 extends the 1120-S to September 15, and Form 4868 extends your personal return to October 15. Neither gives you more time to pay.'
-            : 'Form 7004 extends Form 1120 to October 15. It doesn’t give the corporation more time to pay: tax owed is still due April 15.',
+            ? 'Request extensions by the original due dates: Form 7004 for the S-corp by March 15 (extends the 1120-S to September 15), and Form 4868 for your personal return by April 15 (extends it to October 15). Both are automatic, and neither gives you more time to pay.'
+            : 'Request an extension by the original due date, April 15, with Form 7004. It’s automatic and extends Form 1120 to October 15. It doesn’t give the corporation more time to pay: tax owed is still due April 15.',
       links: g === 'individual' ? [IRS.f4868] : [IRS.f7004, IRS.f4868],
     },
     {

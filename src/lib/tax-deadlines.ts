@@ -86,6 +86,13 @@ function grouped(today: Date, group: TaxGroup | null): DueDate[] {
   return [...byDate.values()].sort((a, b) => a.daysUntil - b.daysUntil);
 }
 
+/** Next (weekend-shifted) date of one deadline by id, as YYYY-MM-DD. */
+export function nextDateOf(id: string, today: Date): string {
+  const dl = DEADLINES.find((d) => d.id === id);
+  if (!dl) throw new Error(`unknown deadline ${id}`);
+  return new Date(nextOccurrence(dl.month, dl.day, utcMidnight(today))).toISOString().slice(0, 10);
+}
+
 /** The next `n` deadline dates for this group, soonest first. */
 export function upcomingDeadlines(today: Date, group: TaxGroup, n = 4): DueDate[] {
   return grouped(today, group).slice(0, n);
@@ -134,10 +141,16 @@ export function matchTaxQuestion(text: string): TaxQuestion | null {
 /** Penny's fixed reply to a tax-info question: dates from code, a link, and the CPA line. */
 export function taxQuestionReply(kind: TaxQuestion, group: TaxGroup, today: Date, base: string): string {
   if (kind === 'extension') {
-    const form = group === 'individual' ? 'Form 4868' : 'Form 7004 for the business and Form 4868 for your personal return';
+    const by = (id: string) => niceDate(nextDateOf(id, today));
+    const ask =
+      group === 's_corp'
+        ? `Request it by the original due date: Form 7004 for the S-corp by ${by('scorp')}, and Form 4868 for your personal return by ${by('filing')}.`
+        : group === 'c_corp'
+          ? `Request it with Form 7004 by the original due date, ${by('ccorp')}.`
+          : `Request it with Form 4868 by the original due date, ${by('filing')}.`;
     return (
-      `You can request more time to file with ${form}. An extension gives you more time to file, not to pay, ` +
-      `so any tax owed is still due on the original date. More: ${taxSeasonUrl(base, group, 'extended')}. Confirm with your CPA.`
+      `${ask} It's automatic, no reason needed. It gives you more time to file, not to pay, ` +
+      `so pay what you expect to owe by that date. More: ${taxSeasonUrl(base, group, 'extended')}. Confirm with your CPA.`
     );
   }
   if (kind === '1099') {
