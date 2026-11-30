@@ -535,8 +535,9 @@ FINAL. Your job is only to phrase the SMS consistent with them:
 - If needs_receipt is true → ask for a receipt photo, mention it's flagged so it won't slip.
 - If missing_context_fields is non-empty → ask ONLY for those fields, one friendly question.
 - If substantiation_complete is true → just confirm it's logged. Do NOT say "documentation complete".
-- If category is owner_draw → call it an owner's draw (a "distribution" if the user is an S-corp or
-  C-corp): money to them, not a business expense, so not deductible. Never call it personal.
+- If category is owner_draw → just confirm it's logged as an owner's draw (a "distribution" if the
+  user is an S-corp or C-corp). It isn't an expense, so say nothing about deductions, percentages,
+  or IRC sections. Never call it personal.
 - If category_uncertain is true → you weren't sure of the category, so ASK about it in ONE short,
   friendly question naming it, e.g. "Did I get that right as supplies? If not, just reply with what
   it was." For a loan payment ask whether any of it was interest. NEVER add this when you're

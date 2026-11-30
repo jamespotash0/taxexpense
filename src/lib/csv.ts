@@ -1,7 +1,7 @@
 // Expense export (TSNAP-042/043): one layout, as CSV (hand-escaped) or .xlsx (write-excel-file).
 import type { ReceiptRow } from './receipts';
 import writeXlsxFile, { type SheetData } from 'write-excel-file/node';
-import { qboAccount } from './categories';
+import { qboAccount, countsAsSpending } from './categories';
 
 /** RFC-4180 field escaping. */
 function cell(value: unknown): string {
@@ -29,6 +29,9 @@ function account(r: ReceiptRow): string {
   return r.payment_account === 'business' ? 'Business' : r.payment_account === 'personal' ? 'Personal' : '';
 }
 
+// A draw isn't an expense, so it has no deductible value (DEC-119): blank, not 0.00.
+const deductible = (r: ReceiptRow) => (countsAsSpending(r.category) ? (r.deductible_amount_cents ?? 0) / 100 : null);
+
 const irc = (r: ReceiptRow) => (r.irc_section ? `§${r.irc_section}` : '');
 
 /** Memo = the WHY: business purpose, else the user's note. */
@@ -41,7 +44,7 @@ export function toCsv(receipts: ReceiptRow[]): string {
   const lines = receipts.map((r) =>
     row([
       r.transaction_date ?? '', r.vendor ?? '', dollars(r.amount_cents), memo(r), qboAccount(r.category),
-      account(r), irc(r), dollars(r.deductible_amount_cents),
+      account(r), irc(r), deductible(r) === null ? '' : dollars(r.deductible_amount_cents),
     ]),
   );
   return [row(HEADER), ...lines].join('\n');
@@ -60,7 +63,7 @@ export async function toXlsx(receipts: ReceiptRow[]): Promise<Buffer> {
       { value: qboAccount(r.category), type: String },
       { value: account(r), type: String },
       { value: irc(r), type: String },
-      { value: (r.deductible_amount_cents ?? 0) / 100, type: Number, format: '#,##0.00' },
+      countsAsSpending(r.category) ? { value: (r.deductible_amount_cents ?? 0) / 100, type: Number, format: '#,##0.00' } : null,
     ]),
   ];
   const columns = [12, 28, 12, 48, 26, 10, 12, 12].map((width) => ({ width }));

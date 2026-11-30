@@ -105,6 +105,7 @@ export function fallbackLogMessage(
   const amount = input.amount_cents ? `$${(input.amount_cents / 100).toFixed(2)}` : null;
   const what = amount && input.vendor ? `${amount} at ${input.vendor}` : (amount ?? input.vendor ?? 'That one');
   const section = sectionId ? ` (§${sectionId.replace(/^§/, '')})` : '';
+  if (category === 'owner_draw') return `${what}, logged as an owner's draw.`;
   const pct = decision.deduction_percentage > 0 ? `${decision.deduction_percentage}% deductible` : 'not deductible';
   const logged = `${what}, logged under ${categoryLabel(category)}${section}, ${pct}.`;
 
@@ -176,7 +177,7 @@ export function withRecategorizedTaxLine(
   args: { category: string; sectionId: string | null; summary: string | null; deductionPct: number },
 ): string {
   if (args.category === 'personal') return `${message.trimEnd()}\nMoved to personal, so it's not counted as a business deduction.`;
-  if (args.category === 'owner_draw') return `${message.trimEnd()}\nMoved to owner's draw: money to you, not a business expense, so it's not deductible.`;
+  if (args.category === 'owner_draw') return `${message.trimEnd()}\nMoved to owner's draw.`;
   // Founder: category + deductible % + code link, no IRC summary text (2026-11-25).
   const citation = ircCitation({ sectionId: args.sectionId });
   return `${message.trimEnd()}\nNow filed under ${categoryLabel(args.category)} (typically ${args.deductionPct}% deductible)${citation ? `, ${citation}` : ''}.`;
