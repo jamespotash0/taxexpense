@@ -359,7 +359,7 @@ function cappedReply(decision: Extract<UsageDecision, { kind: 'block_daily' | 'b
   const smsText =
     decision.kind === 'block_daily'
       ? `Wow, busy day! 😅 I've saved every one so far. Give me a bit to catch up on new ones so nothing gets garbled. Everything so far is on your dashboard: ${appBase()}.`
-      : `You've hit your plan's expense limit for the year. Everything's saved and exportable! ${billingLive() ? ` If you're logging this much, see the plans at ${appBase()}/pricing.` : ''}`;
+      : `You've hit your plan's expense limit for the year. Everything's saved and exportable!${billingLive() ? ` If you're logging this much, see the plans at ${appBase()}/pricing.` : ''}`;
   return { smsText, receiptId: null, contextState: null };
 }
 
