@@ -233,7 +233,8 @@ export async function composeResponse(args: {
   }
   // Facts in the SMS must match what code computed; a throw sends the caller's fixed fallback.
   const problem = checkComposedReply(message, input, decision.deduction_percentage);
-  if (problem) throw new Error(`compose_check_failed:${problem}`);
+  // The rejected text rides on `cause` for evals only; prod logs just the message (no PII).
+  if (problem) throw new Error(`compose_check_failed:${problem}`, { cause: message });
   return message;
 }
 
@@ -241,7 +242,8 @@ const BANNED = /\b(you should|i recommend|i advise|you'll save|definitely|audit[
 
 /** Null when the composed reply is safe to send, else the reason. Pure. */
 export function checkComposedReply(message: string, input: ExpenseInput, pct: number): string | null {
-  const text = message.replace(/https?:\/\/\S+/g, '').replace(/(\d),(\d)/g, '$1$2');
+  // Drop URLs and the micro-confirm's "Not 100% sure" (prompt example), which aren't facts.
+  const text = message.replace(/https?:\/\/\S+/g, '').replace(/100\s?% sure/gi, '').replace(/(\d),(\d)/g, '$1$2');
   if (BANNED.test(text)) return 'banned_phrase';
   if ((text.match(/\?/g) ?? []).length > 1) return 'two_questions';
   const pcts = [...text.matchAll(/(\d+(?:\.\d+)?)\s?%/g)].map((m) => Number(m[1]));

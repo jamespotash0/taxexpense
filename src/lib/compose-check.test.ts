@@ -15,6 +15,10 @@ test('passes a correct reply, in any money format', () => {
   assert.equal(checkComposedReply('Logged $92.40 at Sweetgreen, 50% deductible. Who was it with?', meal, 50), null);
 });
 
+test('"Not 100% sure" (category micro-confirm) is not a deduction %', () => {
+  assert.equal(checkComposedReply("$92.40 at Sweetgreen, 50% deductible. Not 100% sure on the category, so reply with the right one if that's off!", meal, 50), null);
+});
+
 test('catches a wrong or missing deduction %', () => {
   assert.equal(checkComposedReply('Got it! $92.40 at Sweetgreen, 100% deductible.', meal, 50), 'pct_mismatch');
   assert.equal(checkComposedReply('Got it! $92.40 at Sweetgreen, logged as a meal.', meal, 50), 'pct_mismatch');
