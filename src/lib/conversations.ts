@@ -20,7 +20,7 @@ export type ContextState =
   // The next reply confirms it ("yes") or corrects it. Carries the logged receipt_id.
   | 'awaiting_confirm'
   // A new expense looked like one already logged, so it's HELD (not saved) and we asked "is this a
-  // new one?". pending_data.heldExpense carries it; YES logs it, NO drops it (DEC-112).
+  // new one?". pending_data.heldExpense carries it; YES logs it, NO drops it (DEC-115).
   | 'awaiting_duplicate';
 
 const PENDING_WINDOW_HOURS = 24; // pending questions expire after this (TSNAP-023)

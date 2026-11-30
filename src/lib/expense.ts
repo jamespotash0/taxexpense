@@ -306,7 +306,7 @@ export async function processNewExpense(
   extractionConfidence: number | null = null,
   opts: { skipDuplicateCheck?: boolean } = {},
 ): Promise<ProcessResult> {
-  // Duplicate check FIRST (DEC-112): a likely repeat is held, not saved, and costs no model call.
+  // Duplicate check FIRST (DEC-115): a likely repeat is held, not saved, and costs no model call.
   if (!opts.skipDuplicateCheck) {
     const hit = await findLikelyDuplicate(user.organization_id, input);
     if (hit) {

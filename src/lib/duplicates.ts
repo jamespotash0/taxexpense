@@ -1,4 +1,4 @@
-// Capture-time duplicate check (DEC-112). Before logging a new expense, look for one already logged
+// Capture-time duplicate check (DEC-115). Before logging a new expense, look for one already logged
 // with the same amount within a few days. A clear match or an uncertain one both HOLD the new expense
 // and ask the user; nothing is double-counted if they never answer. The dashboard cleanup check
 // (cleanup.ts checkDuplicates) still catches anything that slips past, after the fact.

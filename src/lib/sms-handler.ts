@@ -502,7 +502,7 @@ async function handleExpenseFlow(user: AppUser, msg: InboundMessage): Promise<Pr
     return resolveContextChoice(user, open.choice.candidateIds, open.choice.contextText ?? '', n);
   }
 
-  // Answer to "is this a new one?" for a held duplicate (DEC-112). Checked first: it's the newest
+  // Answer to "is this a new one?" for a held duplicate (DEC-115). Checked first: it's the newest
   // question, and its YES must log the held expense, not confirm something older.
   const dupAnswer = duplicateAnswer(text);
   if (dupAnswer) {
