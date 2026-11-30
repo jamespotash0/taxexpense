@@ -105,7 +105,8 @@ export function fallbackLogMessage(
   const amount = input.amount_cents ? `$${(input.amount_cents / 100).toFixed(2)}` : null;
   const what = amount && input.vendor ? `${amount} at ${input.vendor}` : (amount ?? input.vendor ?? 'That one');
   const section = sectionId ? ` (§${sectionId.replace(/^§/, '')})` : '';
-  const logged = `${what}, logged under ${categoryLabel(category)}${section}.`;
+  const pct = decision.deduction_percentage > 0 ? `${decision.deduction_percentage}% deductible` : 'not deductible';
+  const logged = `${what}, logged under ${categoryLabel(category)}${section}, ${pct}.`;
 
   if (state === 'awaiting_context' && decision.missing_context_fields.length) {
     const asks = decision.missing_context_fields.map((f) => FIELD_ASK[f] ?? f.replace(/_/g, ' '));

@@ -18,7 +18,12 @@ const decision = (missing: string[]): SubstantiationResult => ({
 
 test('complete: confirms the log, nothing else', () => {
   const m = fallbackLogMessage(input, 'meals_business', '274(d)', decision([]), null);
-  assert.equal(m, '$140.00 at Nobu, logged under Business Meals (§274(d)).');
+  assert.equal(m, '$140.00 at Nobu, logged under Business Meals (§274(d)), 50% deductible.');
+});
+
+test('personal: says not deductible instead of 0%', () => {
+  const m = fallbackLogMessage(input, 'personal', '262', { ...decision([]), deduction_percentage: 0 }, null);
+  assert.match(m, /not deductible\.$/);
 });
 
 test('needs context: asks for the missing fields in plain words', () => {

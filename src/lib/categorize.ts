@@ -231,5 +231,26 @@ export async function composeResponse(args: {
   if (citation && !message.includes(`/irc/${sectionId}`)) {
     message = `${message.trimEnd()} ${citation}`;
   }
+  // Facts in the SMS must match what code computed; a throw sends the caller's fixed fallback.
+  const problem = checkComposedReply(message, input, decision.deduction_percentage);
+  if (problem) throw new Error(`compose_check_failed:${problem}`);
   return message;
+}
+
+const BANNED = /\b(you should|i recommend|i advise|you'll save|definitely|audit[- ]?(proof|ready)|guaranteed)\b/i;
+
+/** Null when the composed reply is safe to send, else the reason. Pure. */
+export function checkComposedReply(message: string, input: ExpenseInput, pct: number): string | null {
+  const text = message.replace(/https?:\/\/\S+/g, '').replace(/(\d),(\d)/g, '$1$2');
+  if (BANNED.test(text)) return 'banned_phrase';
+  if ((text.match(/\?/g) ?? []).length > 1) return 'two_questions';
+  const pcts = [...text.matchAll(/(\d+(?:\.\d+)?)\s?%/g)].map((m) => Number(m[1]));
+  if (pcts.some((p) => p !== pct) || (pct > 0 && !pcts.length)) return 'pct_mismatch';
+  // Mileage replies may lead with miles, not dollars.
+  if (input.amount_cents != null && input.business_miles == null) {
+    const want = input.amount_cents / 100;
+    const nums = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+    if (!nums.some((n) => Math.abs(n - want) < 0.005)) return 'amount_missing';
+  }
+  return null;
 }
