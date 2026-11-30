@@ -23,7 +23,7 @@ export async function LegalPage({
 
   return (
     <div className={`${geist.className} min-h-screen bg-white text-[#101210] antialiased selection:bg-[#fdecea]`}>
-      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} beta={t.nav.beta} />
+      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} />
 
       <main className="px-5 pb-28 pt-10 sm:px-6 lg:pt-14">
         <article className="mx-auto max-w-[44rem]">

@@ -33,22 +33,17 @@ export function TallyWordmark({ back = false, onRed = false }: { back?: boolean;
   );
 }
 
-export function SiteHeader({ login, getStarted, pricing, beta }: { login: string; getStarted: string; pricing: string; beta: string }) {
+export function SiteHeader({ login, getStarted, pricing }: { login: string; getStarted: string; pricing: string }) {
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.05] bg-white/85 backdrop-blur-md">
       <nav className="mx-auto flex h-16 max-w-[80rem] items-center justify-between gap-4 px-5 sm:px-6">
         <TallyWordmark />
         <div className="flex items-center gap-0.5 whitespace-nowrap text-[0.9rem] font-medium text-[#101210] sm:gap-1">
-          {billingLive() ? (
+          {/* Private beta (billing off) is a pill in the landing hero, not here. */}
+          {billingLive() && (
             <Link href="/pricing" className="rounded-full px-2.5 py-[0.55rem] sm:px-4 transition-colors hover:bg-black/[0.05]">
               {pricing}
             </Link>
-          ) : (
-            // "Beta" on phones: the full label pushes Get started off a 360px screen.
-            <span className="px-2.5 py-[0.55rem] text-[#101210]/55 sm:px-4">
-              <span className="sm:hidden">Beta</span>
-              <span className="hidden sm:inline">{beta}</span>
-            </span>
           )}
           <Link href="/login" className="rounded-full px-2.5 py-[0.55rem] sm:px-4 transition-colors hover:bg-black/[0.05]">
             {login}

@@ -69,7 +69,7 @@ export default async function Home() {
       <HeroExposure variant={heroVariant} />
 
       {/* Nav: flat sticky bar. */}
-      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} beta={t.nav.beta} />
+      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} />
 
       {/* Hero (Privy-style split), one screen tall: copy on a pale ground left, a full-bleed red panel
           right holding the dashboard and Penny, then the social bar along the bottom. */}
@@ -93,7 +93,15 @@ export default async function Home() {
                 {t.nav.howItWorks}
               </a>
             </div>
-            <p className="mt-4 text-[0.85rem] text-[#8a8d88]">{t.hero.disclaimer}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {!billingLive() && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[0.8rem] font-medium text-[#101210] ring-1 ring-black/[0.08]">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#d92d20]" />
+                  {t.nav.beta}
+                </span>
+              )}
+              <p className="text-[0.85rem] text-[#8a8d88]">{t.hero.disclaimer}</p>
+            </div>
             </BlurFade>
           </div>
           <HeroVisual />

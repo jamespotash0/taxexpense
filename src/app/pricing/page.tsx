@@ -28,7 +28,7 @@ export default async function PricingPage() {
 
   return (
     <div className={`${geist.className} min-h-screen bg-white text-[#101210] antialiased selection:bg-[#fdecea]`}>
-      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} beta={t.nav.beta} />
+      <SiteHeader login={t.nav.login} getStarted={t.nav.getStarted} pricing={t.nav.pricing} />
 
       <main className="px-5 pb-28 pt-16 sm:px-6 lg:pt-24">
         <BlurFade className="mx-auto max-w-[44rem] text-center">
