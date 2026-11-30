@@ -147,23 +147,31 @@ export async function listRecentReceiptsSince(orgId: string, sinceIso: string, l
 
 export type ReceiptFilter = 'all' | 'needs_attention' | 'this_month';
 
-/** List receipts for the dashboard (org-scoped, newest first, paginated + filtered). */
+const NEEDS_ATTENTION = 'needs_receipt.eq.true,substantiation_complete.eq.false';
+
+/** List receipts for the dashboard (org-scoped, newest first, paginated + filtered).
+ *  `year` limits to that calendar year's transaction dates; `search` matches vendor or memo. */
 export async function listReceipts(
   orgId: string,
-  opts: { filter?: ReceiptFilter; limit?: number; offset?: number } = {},
+  opts: { filter?: ReceiptFilter; limit?: number; offset?: number; year?: number; search?: string } = {},
 ): Promise<{ rows: ReceiptRow[]; hasMore: boolean }> {
-  const limit = Math.min(opts.limit ?? 20, 100);
+  const limit = Math.min(opts.limit ?? 20, 500);
   const offset = opts.offset ?? 0;
   let q = orgTable('receipts', orgId)
     .select()
     .order('created_at', { ascending: false })
     .range(offset, offset + limit); // fetch one extra to detect hasMore
 
-  if (opts.filter === 'needs_attention') {
-    q = q.or('needs_receipt.eq.true,substantiation_complete.eq.false');
-  } else if (opts.filter === 'this_month') {
-    q = q.gte('transaction_date', monthStart());
-  }
+  if (opts.filter === 'this_month') q = q.gte('transaction_date', monthStart());
+  if (opts.year) q = q.gte('transaction_date', `${opts.year}-01-01`).lte('transaction_date', `${opts.year}-12-31`);
+
+  // Strip PostgREST filter syntax so user text can't break out of the .or() expression.
+  const term = opts.search?.replace(/[,()"\\%*:]/g, '').trim();
+  const search = term ? `vendor.ilike.%${term}%,business_purpose.ilike.%${term}%,notes.ilike.%${term}%` : null;
+  const needs = opts.filter === 'needs_attention';
+  if (needs && search) q = q.or(`and(or(${NEEDS_ATTENTION}),or(${search}))`);
+  else if (needs) q = q.or(NEEDS_ATTENTION);
+  else if (search) q = q.or(search);
 
   const { data, error } = await q;
   if (error) throw error;
@@ -171,11 +179,11 @@ export async function listReceipts(
   return { rows: all.slice(0, limit), hasMore: all.length > limit };
 }
 
-/** All receipts for an org, newest first — for CSV/QBO export (TSNAP-042/043). */
-export async function getAllReceiptsForExport(orgId: string): Promise<ReceiptRow[]> {
-  const { data, error } = await orgTable('receipts', orgId)
-    .select()
-    .order('transaction_date', { ascending: false });
+/** All receipts for an org (optionally one calendar year), newest first, for export (TSNAP-042/043). */
+export async function getAllReceiptsForExport(orgId: string, year?: number): Promise<ReceiptRow[]> {
+  let q = orgTable('receipts', orgId).select();
+  if (year) q = q.gte('transaction_date', `${year}-01-01`).lte('transaction_date', `${year}-12-31`);
+  const { data, error } = await q.order('transaction_date', { ascending: false });
   if (error) throw error;
   return (data as unknown as ReceiptRow[]) ?? [];
 }

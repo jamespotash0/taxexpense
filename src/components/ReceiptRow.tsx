@@ -1,5 +1,5 @@
 // One expense as a list row (dashboard + agency view): Name, Amount, Date, Memo, the same four
-// fields the export carries. The IRC section rides along as a quiet on-screen reference only.
+// fields the export leads with. The IRC section rides along as a quiet reference.
 // Anything that needs the user shows as an amber monogram (phone) or dot (desktop).
 import Link from 'next/link';
 import { Icon } from '@/components/AppIcons';

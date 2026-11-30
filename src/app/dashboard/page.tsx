@@ -23,7 +23,7 @@ import { publicSmsNumber } from '@/lib/env';
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; sub?: string; review?: string }>;
+  searchParams: Promise<{ filter?: string; sub?: string; review?: string; year?: string; q?: string; show?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login?returnTo=/dashboard');
@@ -38,18 +38,31 @@ export default async function DashboardPage({
     { key: 'this_month', label: d.filterThisMonth },
   ];
 
-  const { filter: filterParam, sub, review } = await searchParams;
+  const { filter: filterParam, sub, review, year: yearParam, q, show: showParam } = await searchParams;
   const filter: ReceiptFilter =
     filterParam === 'needs_attention' || filterParam === 'this_month' ? filterParam : 'all';
+  const year = /^\d{4}$/.test(yearParam ?? '') ? Number(yearParam) : undefined;
+  const search = q?.trim().slice(0, 80) || undefined;
+  const PAGE = 50;
+  const show = Math.min(Math.max(Number(showParam) || PAGE, PAGE), 500);
+  // Dashboard URL keeping the current filter/year/search; `patch` overrides (undefined drops a key).
+  const dashHref = (patch: Record<string, string | number | undefined> = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries({ filter: filter === 'all' ? undefined : filter, year, q: search, ...patch })) {
+      if (v !== undefined && v !== 'all') p.set(k, String(v));
+    }
+    const qs = p.toString();
+    return qs ? `/dashboard?${qs}` : '/dashboard';
+  };
   const justSubscribed = sub === 'success';
   // Auto-draft text links here with ?review=<runId>; org-scoped lookup, so a foreign id just finds nothing.
   const linkedRun = review
     ? (await listMonthEndRuns(user.organization_id).catch(() => [])).find((r) => r.runId === review)
     : undefined;
 
-  const [summary, { rows }, entitlement, agencyIds, managedAgencyId, years] = await Promise.all([
+  const [summary, { rows, hasMore }, entitlement, agencyIds, managedAgencyId, years] = await Promise.all([
     getMonthlySummary(user.organization_id),
-    listReceipts(user.organization_id, { filter, limit: 50 }),
+    listReceipts(user.organization_id, { filter, limit: show, year, search }),
     getOrgEntitlement(user.organization_id),
     getUserAgencyIds(user.id),
     getOrgAgencyId(user.organization_id),
@@ -186,20 +199,41 @@ export default async function DashboardPage({
   const filters = (
     <nav className="seg" aria-label={d.activity}>
       {FILTERS.map((f) => (
-        <Link key={f.key} href={`/dashboard?filter=${f.key}`} aria-current={filter === f.key ? 'page' : undefined}>
+        <Link key={f.key} href={dashHref({ filter: f.key })} aria-current={filter === f.key ? 'page' : undefined}>
           {f.label}
         </Link>
       ))}
     </nav>
   );
 
+  // Year pills only once there's more than one year to pick from.
+  const yearPicker = years.length > 1 && (
+    <nav className="seg" aria-label={d.yearLabel}>
+      <Link href={dashHref({ year: undefined })} aria-current={year === undefined ? 'page' : undefined}>{d.allYears}</Link>
+      {years.map((y) => (
+        <Link key={y} href={dashHref({ year: y })} aria-current={year === y ? 'page' : undefined}>{y}</Link>
+      ))}
+    </nav>
+  );
+
+  const searchBox = (
+    <form action="/dashboard" role="search" className="min-w-0 flex-1">
+      {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
+      {year && <input type="hidden" name="year" value={year} />}
+      <input type="search" name="q" defaultValue={search} placeholder={d.searchPlaceholder} aria-label={d.searchPlaceholder} className="field w-full" />
+    </form>
+  );
+
+  // Exports follow the selected year (all years when none is picked).
   const exportLinks = (cls: string) => (
     <>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not navigation */}
-      <a href="/api/receipts/export?format=csv" className={cls}><Icon name="download" size={16} />{d.exportCsv}</a>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not navigation */}
-      <a href="/api/receipts/export?format=xlsx" className={cls}><Icon name="download" size={16} />{d.exportExcel}</a>
+      <a href={`/api/receipts/export?format=csv${year ? `&year=${year}` : ''}`} className={cls}><Icon name="download" size={16} />{year ? `${d.exportCsv} ${year}` : d.exportCsv}</a>
+      <a href={`/api/receipts/export?format=xlsx${year ? `&year=${year}` : ''}`} className={cls}><Icon name="download" size={16} />{year ? `${d.exportExcel} ${year}` : d.exportExcel}</a>
     </>
+  );
+
+  const loadMore = hasMore && (
+    <Link href={dashHref({ show: show + PAGE })} scroll={false} className="btn btn-secondary btn-sm mt-6 w-full">{d.loadMore}</Link>
   );
 
   const empty = <p className="mt-6 rounded-3xl bg-fill px-6 py-10 text-center text-[0.9375rem] text-muted">{d.noMatches}</p>;
@@ -245,6 +279,10 @@ export default async function DashboardPage({
               <h2 className="text-xl font-bold tracking-[-0.02em] lg:text-[1.75rem] lg:tracking-[-0.03em]">{d.activity}</h2>
               <div className="overflow-x-auto">{filters}</div>
             </div>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+              {searchBox}
+              {yearPicker && <div className="overflow-x-auto">{yearPicker}</div>}
+            </div>
 
             {rows.length === 0 ? empty : (
               <>
@@ -287,6 +325,7 @@ export default async function DashboardPage({
                     </section>
                   ))}
                 </div>
+                {loadMore}
               </>
             )}
           </section>

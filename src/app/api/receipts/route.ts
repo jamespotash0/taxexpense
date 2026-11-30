@@ -10,7 +10,7 @@ export async function GET(req: Request): Promise<NextResponse> {
 
   const url = new URL(req.url);
   const filter = (url.searchParams.get('filter') as ReceiptFilter) || 'all';
-  const limit = Number(url.searchParams.get('limit') ?? 20);
+  const limit = Math.min(Number(url.searchParams.get('limit') ?? 20), 100);
   const offset = Number(url.searchParams.get('offset') ?? 0);
 
   const { rows, hasMore } = await listReceipts(user.organization_id, { filter, limit, offset });

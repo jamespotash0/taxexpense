@@ -21,18 +21,28 @@ function dollars(cents: number | null | undefined): string {
 }
 
 // One export layout for every accounting tool (QuickBooks, Xero, Wave import Date/Name/Amount/Memo
-// and map Category to an account). The IRC section is on-screen only, never exported (founder).
-const HEADER = ['Date', 'Name', 'Amount', 'Memo', 'Category'];
+// and map Category to an account); the rest is what the accountant needs to review it.
+const HEADER = ['Date', 'Name', 'Amount', 'Memo', 'Category', 'Account', 'IRC Section', 'Deductible'];
+
+/** Which card paid: Business / Personal, blank when unknown. */
+function account(r: ReceiptRow): string {
+  return r.payment_account === 'business' ? 'Business' : r.payment_account === 'personal' ? 'Personal' : '';
+}
+
+const irc = (r: ReceiptRow) => (r.irc_section ? `§${r.irc_section}` : '');
 
 /** Memo = the WHY: business purpose, else the user's note. */
 function memo(r: ReceiptRow): string {
   return r.business_purpose || r.notes || '';
 }
 
-/** CSV export: Date, Name, Amount, Memo, Category. */
+/** CSV export, columns as HEADER. */
 export function toCsv(receipts: ReceiptRow[]): string {
   const lines = receipts.map((r) =>
-    row([r.transaction_date ?? '', r.vendor ?? '', dollars(r.amount_cents), memo(r), qboAccount(r.category)]),
+    row([
+      r.transaction_date ?? '', r.vendor ?? '', dollars(r.amount_cents), memo(r), qboAccount(r.category),
+      account(r), irc(r), dollars(r.deductible_amount_cents),
+    ]),
   );
   return [row(HEADER), ...lines].join('\n');
 }
@@ -48,7 +58,11 @@ export async function toXlsx(receipts: ReceiptRow[]): Promise<Buffer> {
       { value: (r.amount_cents ?? 0) / 100, type: Number, format: '#,##0.00' },
       { value: memo(r), type: String },
       { value: qboAccount(r.category), type: String },
+      { value: account(r), type: String },
+      { value: irc(r), type: String },
+      { value: (r.deductible_amount_cents ?? 0) / 100, type: Number, format: '#,##0.00' },
     ]),
   ];
-  return writeXlsxFile(data, { columns: [{ width: 12 }, { width: 28 }, { width: 12 }, { width: 48 }, { width: 26 }] }).toBuffer();
+  const columns = [12, 28, 12, 48, 26, 10, 12, 12].map((width) => ({ width }));
+  return writeXlsxFile(data, { columns }).toBuffer();
 }

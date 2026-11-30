@@ -18,16 +18,15 @@ function receipt(partial: Partial<ReceiptRow>): ReceiptRow {
   } as ReceiptRow;
 }
 
-test('CSV: Date, Name, Amount, Memo, Category with escaping', () => {
+test('CSV: accountant columns with escaping', () => {
   const [header, row] = toCsv([receipt({})]).split('\n');
-  assert.equal(header, 'Date,Name,Amount,Memo,Category');
-  assert.equal(row, `2026-04-15,Morton's,340.00,"Q3, with ""the team""",Meals and Entertainment`);
+  assert.equal(header, 'Date,Name,Amount,Memo,Category,Account,IRC Section,Deductible');
+  assert.equal(row, `2026-04-15,Morton's,340.00,"Q3, with ""the team""",Meals and Entertainment,Business,§274,170.00`);
 });
 
-test('CSV: memo falls back to notes; IRC section never exported', () => {
-  const row = toCsv([receipt({ business_purpose: null, notes: 'site visit' })]).split('\n')[1];
-  assert.match(row, /,site visit,/);
-  assert.ok(!toCsv([receipt({})]).includes('274'));
+test('CSV: memo falls back to notes; unknown account and missing IRC stay blank', () => {
+  const row = toCsv([receipt({ business_purpose: null, notes: 'site visit', payment_account: 'unknown', irc_section: null })]).split('\n')[1];
+  assert.match(row, /,site visit,Meals and Entertainment,,,170\.00$/);
 });
 
 test('CSV: text that starts like a formula is neutralized (export goes to a CPA spreadsheet)', () => {
