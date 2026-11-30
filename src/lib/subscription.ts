@@ -184,6 +184,26 @@ export async function getOrgForStripeSubscription(
   return byMeta ?? null;
 }
 
+// --- Lifetime-free promo for early Product Hunt users (DEC-112) --------------------------------
+// The code lives in the LIFETIME_PROMO_CODE env var (this repo is public); unset = feature off.
+
+export const LIFETIME_PROMO_CAP = 10;
+
+/** Pure: does this text match the promo code? Case, spaces and punctuation are ignored. */
+export function isLifetimePromoCode(body: string, code: string | undefined): boolean {
+  const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return !!code && norm(code).length > 0 && norm(body) === norm(code);
+}
+
+export type LifetimePromoResult = 'granted' | 'already' | 'full' | 'ineligible';
+
+/** Atomically claim one of the capped lifetime spots for an org (cap enforced in Postgres). */
+export async function claimLifetimePromo(orgId: string): Promise<LifetimePromoResult> {
+  const { data, error } = await getSupabaseAdmin().rpc('claim_lifetime_promo', { p_org: orgId, p_cap: LIFETIME_PROMO_CAP });
+  if (error) throw error;
+  return data as LifetimePromoResult;
+}
+
 /** Read an org's stripe_customer_id (for the billing portal). */
 export async function getOrgStripeCustomerId(orgId: string): Promise<string | null> {
   const { data, error } = await getSupabaseAdmin()

@@ -44,9 +44,9 @@ import {
 } from './recurring';
 import type { ExpenseInput } from './categorize';
 import { sendMessage, type Channel } from './twilio';
-import { getOrgEntitlement } from './subscription';
+import { getOrgEntitlement, isLifetimePromoCode, claimLifetimePromo } from './subscription';
 import { getUsageCounts, decideUsage, ANNUAL_RECEIPT_QUOTA, type UsageDecision } from './usage';
-import { PUBLIC_ENV } from './env';
+import { PUBLIC_ENV, optionalEnv } from './env';
 import { log, maskPhone } from './log';
 import { SONNET_MODEL } from './claude';
 import { withUsage, setUsageOwner } from './llm-usage';
@@ -717,6 +717,28 @@ async function handleInboundSmsInner(msg: InboundMessage): Promise<void> {
     const checkin =
       user.onboarding_completed && user.setup_checkin_at && msg.numMedia === 0 && !(await getPendingContext(user.id))
         ? await handleSetupCheckin(user, msg.body)
+  // Lifetime-free promo code (DEC-112). Before the paywall so a lapsed trial can still redeem.
+  if (msg.numMedia === 0 && isLifetimePromoCode(msg.body, optionalEnv('LIFETIME_PROMO_CODE'))) {
+    let promoReply: string;
+    try {
+      const result = await claimLifetimePromo(user.organization_id);
+      log.info('lifetime_promo', { org: user.organization_id, result });
+      promoReply = {
+        granted: "You're in! Tally is free for you, for life. Thanks for being one of our first users. 🎉",
+        already: 'You already have lifetime access. Nothing else to do!',
+        full: "Sorry, all the lifetime spots are taken. You can still use Tally free during your trial.",
+        ineligible: "That code doesn't apply to this account, but your access is covered.",
+      }[result];
+      if (result === 'granted' && !user.onboarding_completed) promoReply += ' Text me anything to get set up.';
+    } catch (err) {
+      log.error('lifetime_promo_failed', { org: user.organization_id, message: errMsg(err) });
+      promoReply = MSG.failure;
+    }
+    await safeSend(phone, promoReply, msg.channel);
+    await logConversation({ userId: user.id, organizationId: user.organization_id, direction: 'outbound', messageText: promoReply });
+    return;
+  }
+
         : null;
     if (checkin) {
       reply = { smsText: checkin, receiptId: null, contextState: null };

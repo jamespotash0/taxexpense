@@ -79,3 +79,14 @@ test('agency with no status → managed creator NOT entitled (reason none)', () 
   assert.equal(e.entitled, false);
   assert.equal(e.reason, 'none');
 });
+
+test('lifetime promo code matching (DEC-112)', async () => {
+  const { isLifetimePromoCode } = await import('./subscription');
+  assert.equal(isLifetimePromoCode('producthunt', 'PRODUCTHUNT'), true);
+  assert.equal(isLifetimePromoCode(' Product Hunt! ', 'PRODUCTHUNT'), true);
+  assert.equal(isLifetimePromoCode('PH2026', 'PH2026'), true);
+  assert.equal(isLifetimePromoCode('PH', 'PH2026'), false);
+  assert.equal(isLifetimePromoCode('lunch with producthunt team $40', 'PRODUCTHUNT'), false);
+  assert.equal(isLifetimePromoCode('anything', undefined), false);
+  assert.equal(isLifetimePromoCode('', '!!'), false);
+});
