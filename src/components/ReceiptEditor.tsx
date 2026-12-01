@@ -234,7 +234,20 @@ export function ReceiptEditor({
       <section>
         <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {Field({ k: 'business_purpose', label: t.businessPurpose, wide: true })}
+          {Field({
+            k: 'business_purpose',
+            label: t.businessPurpose,
+            wide: true,
+            children: (
+              <textarea
+                id="f-business_purpose"
+                className={`field min-h-24 resize-y ${missing.has('business_purpose') ? 'field-needed' : ''}`}
+                rows={4}
+                value={form.business_purpose}
+                onChange={(e) => set('business_purpose', e.target.value)}
+              />
+            ),
+          })}
           {shows('attendees') && Field({ k: 'attendees', label: t.attendees })}
           {shows('business_relationship') && Field({ k: 'business_relationship', label: t.businessRelationship })}
           {shows('location_city') && Field({ k: 'location_city', label: t.location })}
