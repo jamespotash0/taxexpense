@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Analytics } from '@vercel/analytics/next';
 import { PWARegister } from '@/components/PWARegister';
 import { MotionProvider } from '@/components/MotionProvider';
 import { SITE_URL } from '@/lib/site';
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <MotionProvider>{children}</MotionProvider>
         <PWARegister />
         <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );
