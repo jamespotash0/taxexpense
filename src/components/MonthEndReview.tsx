@@ -25,14 +25,14 @@ export interface PastRun extends Draft {
 }
 
 const COPY = {
-  running: 'Reviewing your month… (~30s)',
-  rerun: 'Re-run review',
+  running: 'Writing your email… (~30s)',
+  rerun: 'Rewrite email',
   addEmailFirst: 'Add an accountant email in Settings first',
   flaggedTitle: 'Items the agent flagged',
   noFlags: 'Nothing needed flagging. The month looks documented.',
   subjectLabel: 'Subject',
-  bodyLabel: 'Draft to your accountant (editable)',
-  send: 'Send to accountant',
+  bodyLabel: 'Email (edit anything)',
+  send: 'Send from Tally',
   sending: 'Sending…',
   sentTo: 'Sent to',
   draftOnly: 'This is a draft. Nothing is sent until you click “Send”.',
@@ -143,6 +143,12 @@ function DraftEditor({
         >
           {sending ? COPY.sending : COPY.send}
         </button>
+        <a
+          href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+          className="btn btn-secondary btn-sm"
+        >
+          Open in my email app
+        </a>
         {sendError && <p className="text-sm text-error-600">{sendError}</p>}
         {sentTo !== null && !sendError && (
           <p className="text-sm text-muted">{COPY.sentTo} {sentTo}</p>
@@ -227,17 +233,17 @@ export function MonthEndReview({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                {viewingPast ? `${monthLabel(current.month)} note to your accountant` : 'Send it to your accountant'}
+                {viewingPast ? `${monthLabel(current.month)} email to your accountant` : 'Email your accountant'}
               </h2>
               <p className="mt-1 max-w-prose text-sm text-muted">
-                Optional. Tally drafts a note about this month for your accountant. Nothing sends until you click Send.
+                Tally writes an email about this month, with a summary and anything worth flagging. Edit it, then send it from Tally or your own email app.
               </p>
             </div>
             {viewingPast ? (
               <button onClick={() => setCurrent(history.find((r) => r.month === month) ?? null)} className="btn btn-secondary btn-sm">Back to this month</button>
             ) : (
               <button onClick={review} disabled={run.busy} className="btn btn-primary btn-sm">
-                {run.busy ? COPY.running : current ? COPY.rerun : 'Draft the note'}
+                {run.busy ? COPY.running : current ? COPY.rerun : 'Compose email'}
               </button>
             )}
           </div>
