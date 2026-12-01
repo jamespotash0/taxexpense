@@ -461,6 +461,18 @@ export async function processNewExpense(
  * caller already holds the current row (e.g. straight from updateReceipt) to skip the
  * reload query.
  */
+/** The user cleared a To do item (DEC-125): keep honoring it when substantiation is recomputed. */
+export function applyDismissals<P extends { needs_receipt: boolean; substantiation_complete: boolean; substantiation_missing_fields: string[] }>(
+  patch: P,
+  dismissed: string[] | null | undefined,
+): P {
+  if (!dismissed?.length) return patch;
+  const needs_receipt = dismissed.includes('needs_receipt') ? false : patch.needs_receipt;
+  const substantiation_missing_fields = dismissed.includes('missing_context') ? [] : patch.substantiation_missing_fields;
+  const cleared = !needs_receipt && substantiation_missing_fields.length === 0;
+  return { ...patch, needs_receipt, substantiation_missing_fields, substantiation_complete: patch.substantiation_complete || cleared };
+}
+
 export async function recomputeReceipt(
   orgId: string,
   receiptId: string,
@@ -470,7 +482,7 @@ export async function recomputeReceipt(
   if (!r) return null;
   const category = r.category ?? 'personal';
   const { patch } = await recomputeDecision(category, r.amount_cents, r.photo_url != null, capturedFrom(r));
-  return updateReceipt(orgId, receiptId, patch);
+  return updateReceipt(orgId, receiptId, applyDismissals(patch, r.dismissed_checks));
 }
 
 interface ClarificationResponse {

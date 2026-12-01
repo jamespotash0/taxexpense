@@ -30,6 +30,8 @@ export interface ReceiptRow {
   location_city: string | null;
   business_miles: number | null;
   photo_url: string | null;
+  /** Cleanup check types the user dismissed for this receipt (DEC-125). Missing before migration 0039. */
+  dismissed_checks?: string[] | null;
   needs_receipt: boolean;
   receipt_reason: string | null;
   // Suppression (DEC-078): set when the user says "no receipt available". The reminder cron

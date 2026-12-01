@@ -275,15 +275,21 @@ function assemble(taxYear: number, scanned: number, issues: CleanupIssue[]): Cle
  * This is the backbone; vague_memo is layered on separately by scanWithMemoReview.
  */
 export function scanReceipts(receipts: ReceiptRow[], taxYear: number): CleanupReport {
-  const issues = [
+  const issues = withoutDismissed(receipts, [
     ...checkNeedsReceipt(receipts),
     ...checkMissingContext(receipts),
     ...checkGiftCapByRecipient(receipts),
     ...checkDuplicates(receipts),
     ...checkMixedAccount(receipts),
     ...checkVehicleMethod(receipts),
-  ];
+  ]);
   return assemble(taxYear, receipts.length, issues);
+}
+
+/** Drop issues the user dismissed (DEC-125): gone once every receipt in it has that check dismissed. */
+export function withoutDismissed(receipts: ReceiptRow[], issues: CleanupIssue[]): CleanupIssue[] {
+  const dismissed = new Map(receipts.map((r) => [r.id, r.dismissed_checks ?? []]));
+  return issues.filter((i) => !i.receipt_ids.every((id) => dismissed.get(id)?.includes(i.type)));
 }
 
 /** Merge an extra batch of (e.g. vague_memo) issues into an existing report. */
@@ -359,7 +365,7 @@ export async function scanWithMemoReview(
   taxYear: number,
 ): Promise<CleanupReport> {
   const base = scanReceipts(receipts, taxYear);
-  const memoIssues = await reviewVagueMemos(receipts);
+  const memoIssues = withoutDismissed(receipts, await reviewVagueMemos(receipts));
   return mergeIssues(base, memoIssues);
 }
 

@@ -209,7 +209,7 @@ const en = {
     cleanup: {
       title: 'Year-end cleanup',
       subtitle: 'A quick pass over {year} to catch gaps before you file. Suggestions only. You have the final say.',
-      scanned: 'Scanned {count} expenses for {year}.',
+      scanned: '{count} expenses checked',
       allClear: 'Nothing to clean up. Your {year} records look documentation complete. ✓',
       deepScan: 'Run deep scan (checks memos)',
       deepScanRunning: 'Including memo review…',

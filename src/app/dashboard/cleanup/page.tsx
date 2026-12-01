@@ -10,8 +10,11 @@ import { scanReceipts, scanWithMemoReview, type CleanupIssueType } from '@/lib/c
 import { getUserAgencyIds } from '@/lib/agency';
 import { AppShell } from '@/components/AppShell';
 import { Icon } from '@/components/AppIcons';
+import { DismissIssueButton } from '@/components/DismissIssueButton';
 import { getI18n } from '@/i18n/server';
 import { fmt } from '@/i18n/config';
+import { formatMoney, formatDate } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
 
 const GROUP_LABEL = {
   needs_receipt: 'groupNeedsReceipt',
@@ -70,64 +73,74 @@ export default async function CleanupPage({
     issues: report.issues.filter((i) => i.type === type),
   })).filter((g) => g.issues.length > 0);
 
-  return (
-    <AppShell nav={t.app.nav} active="cleanup" showAgency={agencyIds.length > 0}>
-      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em] lg:text-[2rem]">To do</h1>
-      <p className="mt-2 max-w-lg text-[0.9375rem] text-muted">{fmt(c.subtitle, { year })}</p>
+  const byId = new Map(receipts.map((r) => [r.id, r]));
+  const total = report.issues.length;
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        {yearOptions.length > 1 && (
-          <nav className="seg" aria-label="Year">
-            {yearOptions.map((y) => (
-              <Link key={y} href={`/dashboard/cleanup?year=${y}${memoQuery}`} aria-current={y === year ? 'page' : undefined} className="num">
-                {y}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <span className="text-sm text-muted">{fmt(c.scanned, { count: report.scanned_count, year })}</span>
+  return (
+    <AppShell nav={t.app.nav} active="cleanup" showAgency={agencyIds.length > 0} width="max-w-5xl">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em]">To do</h1>
+          <p className="mt-1 text-sm text-muted">
+            {total > 0 ? `${total} to fix in ${year}` : fmt(c.scanned, { count: report.scanned_count, year })}
+            <span className="ml-1.5 text-xs italic">(as of <LocalTime iso={new Date().toISOString()} />)</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {yearOptions.length > 1 && (
+            <nav className="seg" aria-label="Year">
+              {yearOptions.map((y) => (
+                <Link key={y} href={`/dashboard/cleanup?year=${y}${memoQuery}`} aria-current={y === year ? 'page' : undefined} className="num">{y}</Link>
+              ))}
+            </nav>
+          )}
+          {!withMemo && (
+            <Link href={`/dashboard/cleanup?year=${year}&memo=1`} className="btn btn-secondary btn-sm">
+              <Icon name="sparkle" size={15} />
+              Check memos too
+            </Link>
+          )}
+        </div>
       </div>
 
       {grouped.length === 0 ? (
-        <section className="mt-8 flex items-start gap-4 rounded-[28px] bg-success-50 px-6 py-7 sm:px-8">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-success-500 text-white">
-            <Icon name="check" size={26} />
-          </span>
-          <p className="pt-2.5 text-lg font-semibold text-success-700">{fmt(c.allClear, { year }).replace(/\s*✓$/, '')}</p>
-        </section>
+        <div className="mt-8 flex flex-col items-center rounded-xl border border-border px-6 py-14 text-center">
+          <span className="flex size-10 items-center justify-center rounded-full bg-success-50 text-success-600"><Icon name="check" size={22} /></span>
+          <p className="mt-3 font-medium">Nothing to fix in {year}</p>
+          <p className="mt-1 text-sm text-muted">{fmt(c.scanned, { count: report.scanned_count, year })}</p>
+        </div>
       ) : (
-        <div className="mt-8 space-y-10">
+        <div className="mt-6 overflow-hidden rounded-xl border border-border">
           {grouped.map((g) => (
             <section key={g.type}>
-              <h2 className="flex items-center gap-2.5 text-lg font-bold tracking-[-0.02em]">
+              <h2 className="flex items-center gap-2 border-b border-border bg-[#fafaf8] px-4 py-2 text-[0.8125rem] font-medium">
+                <span aria-hidden className="size-1.5 rounded-full bg-warning-500" />
                 {c[GROUP_LABEL[g.type]]}
-                <span className="chip chip-need num">{g.issues.length}</span>
+                <span className="num text-muted">{g.issues.length}</span>
               </h2>
-              <ul className="mt-2 divide-y divide-border">
-                {g.issues.map((issue, idx) => (
-                  <li key={`${issue.type}-${idx}`}>
-                    <Link href={`/receipts/${issue.receipt_ids[0]}`} className="row-press -mx-3 flex items-center gap-3 rounded-2xl px-3 py-3.5">
-                      <p className="min-w-0 flex-1 text-[0.9375rem]">{issue.message}</p>
-                      <span className="flex shrink-0 items-center gap-0.5 text-sm font-semibold text-primary">
-                        {issue.receipt_ids.length > 1 ? fmt(c.openCount, { count: issue.receipt_ids.length }) : c.open}
-                        <Icon name="chevron" size={16} />
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+              <ul className="divide-y divide-border border-b border-border">
+                {g.issues.map((issue, idx) => {
+                  const r = byId.get(issue.receipt_ids[0]);
+                  return (
+                    <li key={`${issue.type}-${idx}`} className="relative flex items-center gap-4 px-4 py-3 transition-colors hover:bg-[#fafaf8]">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-baseline gap-2 text-sm">
+                          <span className="truncate font-medium">{r?.vendor ?? 'Expense'}</span>
+                          {r?.transaction_date && <span className="num shrink-0 text-muted">{formatDate(r.transaction_date)}</span>}
+                        </p>
+                        <p className="mt-0.5 text-[0.8125rem] text-muted">{issue.message}</p>
+                      </div>
+                      {r && <span className="num hidden shrink-0 text-sm font-semibold sm:block">{formatMoney(r.amount_cents)}</span>}
+                      <DismissIssueButton type={issue.type} receiptIds={issue.receipt_ids} />
+                      <Link href={`/receipts/${issue.receipt_ids[0]}`} className="btn btn-secondary btn-sm shrink-0 after:absolute after:inset-0">
+                        {issue.receipt_ids.length > 1 ? `Review ${issue.receipt_ids.length}` : 'Fix'}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
-        </div>
-      )}
-
-      {/* Deep scan: runs the vague-memo Haiku pass on top of deterministic checks. */}
-      {!withMemo && (
-        <div className="mt-10 border-t border-border pt-6">
-          <Link href={`/dashboard/cleanup?year=${year}&memo=1`} className="btn btn-secondary btn-sm">
-            <Icon name="sparkle" size={16} />
-            {c.deepScan}
-          </Link>
         </div>
       )}
     </AppShell>
