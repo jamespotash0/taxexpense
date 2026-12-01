@@ -4,7 +4,7 @@
 // attach-receipt; delete → DELETE. User has final say (AI overridable).
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CATEGORY_LABELS } from '@/lib/categories';
+import { CATEGORY_CONTEXT_FIELDS, CATEGORY_LABELS } from '@/lib/categories';
 import { useFormSubmit } from '@/lib/use-form-submit';
 import { Icon } from '@/components/AppIcons';
 
@@ -158,6 +158,11 @@ export function ReceiptEditor({
   };
   const missingLabels = [...missing].map((k) => LABEL[k]).filter(Boolean);
 
+  // Only the "why" fields this category's IRS rules use (software needs no attendees or miles).
+  // A field that already has a value stays visible so nothing saved gets hidden.
+  const contextFields = CATEGORY_CONTEXT_FIELDS[form.category] ?? [];
+  const shows = (k: keyof typeof form) => contextFields.includes(k) || missing.has(k) || form[k] !== '';
+
   // One labelled input. Fields the IRS rules still need glow amber and say so.
   function Field({ k, label, wide, children }: { k: keyof typeof form; label: string; wide?: boolean; children?: React.ReactNode }) {
     const need = missing.has(k);
@@ -194,23 +199,6 @@ export function ReceiptEditor({
       )}
 
       <section>
-        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {Field({ k: 'business_purpose', label: t.businessPurpose, wide: true })}
-          {Field({ k: 'attendees', label: t.attendees })}
-          {Field({ k: 'business_relationship', label: t.businessRelationship })}
-          {Field({ k: 'location_city', label: t.location })}
-          {Field({ k: 'business_miles', label: t.businessMiles })}
-          {Field({
-            k: 'notes',
-            label: t.notes,
-            wide: true,
-            children: <textarea id="f-notes" className="field" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />,
-          })}
-        </div>
-      </section>
-
-      <section>
         <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whatTitle}</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {Field({ k: 'vendor', label: t.vendor })}
@@ -239,6 +227,23 @@ export function ReceiptEditor({
                 <option value="unknown">{t.unknown}</option>
               </select>
             ),
+          })}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {Field({ k: 'business_purpose', label: t.businessPurpose, wide: true })}
+          {shows('attendees') && Field({ k: 'attendees', label: t.attendees })}
+          {shows('business_relationship') && Field({ k: 'business_relationship', label: t.businessRelationship })}
+          {shows('location_city') && Field({ k: 'location_city', label: t.location })}
+          {shows('business_miles') && Field({ k: 'business_miles', label: t.businessMiles })}
+          {Field({
+            k: 'notes',
+            label: t.notes,
+            wide: true,
+            children: <textarea id="f-notes" className="field" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />,
           })}
         </div>
       </section>

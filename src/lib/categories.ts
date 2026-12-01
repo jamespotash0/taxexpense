@@ -37,6 +37,17 @@ export const CATEGORY_LABELS: Record<string, string> = {
   personal: 'Personal (non-deductible)',
 };
 
+// Context fields each strict category asks for, beyond business_purpose (shown on every
+// expense). Mirrors substantiation_rules.required_context_fields (migrations 0002/0022/0024/0025);
+// used only to decide which "why" inputs the receipt editor shows. Update both together.
+export const CATEGORY_CONTEXT_FIELDS: Record<string, readonly string[]> = {
+  meals_business: ['attendees', 'business_relationship', 'location_city'],
+  travel_transportation: ['location_city'],
+  travel_lodging: ['location_city'],
+  business_gifts: ['attendees', 'business_relationship'],
+  vehicle_business: ['business_miles'],
+};
+
 export function categoryLabel(category: string | null): string {
   if (!category) return 'Uncategorized';
   return CATEGORY_LABELS[category] ?? category;
