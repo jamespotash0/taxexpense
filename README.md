@@ -1,65 +1,87 @@
 # Tally
 
-**Your bank knows _what_ you spent — but not _why_. Tally captures both.**
+**Your bank knows _what_ you spent, but not _why_. Tally captures both.**
 
-Tally is a text-based AI assistant that captures business-expense context — the **WHY** — in real time for self-employed people. You text an expense to a phone number (a photo of a receipt, or just a few words), and Tally:
+Tally is a texting assistant (named Penny by default, and renamable) that captures the business
+reason behind each expense, in the moment, for self-employed people. You text a receipt photo or a
+few words like `$30 gas to client site`, and Tally:
 
-1. Extracts the data (vendor, amount, date) from the photo or text.
-2. Categorizes it under the correct IRC (tax code) section.
-3. Asks for additional context **only when IRS substantiation rules actually require it** — never more.
+1. Reads the vendor, amount and date from the photo or text.
+2. Categorizes it under the IRC (US tax code) section it typically falls under.
+3. Asks one follow-up question **only when IRS substantiation rules require it** (for example, who
+   was at a business meal). Software, supplies and most other expenses are just logged.
 
-The result is a clean, exportable, documentation-complete record of business expenses, built up effortlessly over the year instead of scrambled together every April.
+Over the year that builds a clean, exportable record your accountant can use, instead of a scramble
+every April.
 
-> **Who it's for:** Sole proprietors and single-member LLCs who pay business expenses from a mix of personal and business cards and have *nothing* organized for tax time — people who don't use Mercury/Brex/Ramp, QuickBooks, or a dedicated accountant.
+> **Who it's for:** US sole proprietors and single-member LLCs who pay for business things from a
+> mix of personal and business cards, and have nothing organized for tax time. Not for teams already
+> on Mercury/Brex/Ramp + QuickBooks + an accountant.
 
-### 📱 Try it
+### Try it
 
-Text an expense to **+1 (762) 475-4986** — a receipt photo or just a few words like `$30 gas to client site` — and Tally takes it from there.
+Go to **[tallywhy.com/start](https://tallywhy.com/start)**, enter your US mobile number, and text
+your first expense. Tally is in a **private beta**: US phone numbers only, and a limited number of
+spots.
 
 ---
 
 ## How it works
 
-Tally is an **AI workflow, not an autonomous agent** — the code controls the flow and calls Claude for specific, bounded tasks. The core loop:
+Tally is an **AI workflow, not an autonomous agent**: the code controls the flow and calls Claude
+for specific, bounded tasks.
 
 ```
-Inbound SMS/MMS (Twilio webhook)
+Inbound text or photo (Linq: iMessage / RCS / SMS; Twilio as fallback)
         │
         ▼
-  Classify intent ──────────────► (login, question, command, expense capture…)
+  Turn interpreter (Claude Haiku): what is this message, and which expense is it about?
+  (new expense, answer to an open question, correction, late detail, question, command…)
+  Obvious cases ("$30 gas", a bare "yes", a list number) skip the model entirely.
         │
-        ▼  (expense)
-  OCR the photo (Claude Haiku)  +  Extract & categorize (Claude Sonnet)
-        │
-        ▼
-  Look up substantiation rules for the category
-        │
-        ├─ Not a strict category ──► log it, done.
-        └─ Strict category ────────► ask for receipt/context only if required
-                                      (meals, travel, lodging, gifts, vehicle)
+        ▼  (new expense)
+  Read + categorize (Claude Haiku; Claude Opus second opinion when unsure)
         │
         ▼
-  Reply over SMS · store in Supabase · viewable/exportable in the web dashboard
+  Look up the substantiation rules for the category
+        │
+        ├─ General category ──► log it, done.
+        └─ Strict category ───► ask for a receipt or one detail, only if required
+                                 (meals, travel, lodging, gifts, vehicle)
+        │
+        ▼
+  Reply in the thread (Claude Sonnet) · store in Supabase · review and export on the web
 ```
 
-The **substantiation decision tree** is the heart of the product — it's what lets Tally ask *one* question only when the IRS genuinely requires it, and stay silent otherwise. See [`claude_files/docs/SPEC.md`](./claude_files/docs/SPEC.md).
-
-Beyond capture, Tally also runs scheduled jobs (receipt reminders, recurring-expense nudges, tax-deadline alerts, trial reminders) and an agentic **month-end review**.
+The **substantiation decision tree** is the heart of the product. It decides when Tally asks and
+when it stays quiet ([`src/lib/substantiation.ts`](./src/lib/substantiation.ts)).
 
 ---
 
 ## Features
 
-- 📲 **SMS/MMS capture** — text or photo, no app to install
-- 🧠 **AI categorization** with cited IRC sections
-- ✅ **Smart substantiation** — asks for context only when tax rules require it
-- 🔐 **Phone OTP login** (custom, via Twilio)
-- 🖥️ **Web dashboard** to review, edit, and export expenses
-- 📤 **CSV export** (standard + QuickBooks-compatible)
-- 📧 **"Email my accountant"** export
-- 💳 **Stripe subscriptions** — Weekly ($5.99/wk), Monthly ($12.49/mo), and Annual ($119.88/yr ≈ $9.99/mo) plans, after a 21-day trial
-- 📆 **Cron jobs** — reminders, recurring detection, tax-deadline + trial nudges
-- 🤖 **Month-end review agent**
+**Capture (over text)**
+- Receipt photos and plain-text expenses, including several charges in one message
+- AI categorization with the IRC section cited, and per-vendor memory of your corrections
+- Smart substantiation: one question at a time, only when the rules require it
+- Late details land on the right expense ("that lunch was with Sam from Acme")
+- iMessage extras on Linq: tapback to answer, threaded replies, edit-to-correct
+- Recurring expenses (subscriptions, rent) logged automatically once confirmed
+- Profession-aware categorization from your business type
+
+**Web app**
+- Phone login with one-time codes
+- Activity list with filters, and a receipt page to edit any field, add or remove the photo,
+  or flag for your CPA. It shows only the details the category needs.
+- To-do list of what still needs a receipt or detail
+- Month-end review, with an optional AI-drafted note to your accountant
+- Tax season page and plain-English IRC section pages
+- CSV export (standard and QuickBooks-compatible) and "Email my accountant"
+- Agency dashboard (read-only) for firms managing several creators
+
+**Background jobs**
+- Receipt reminders (capped, never nagging forever), recurring-expense checks, tax-deadline and
+  trial reminders, month-end review drafts
 
 ---
 
@@ -69,17 +91,17 @@ Beyond capture, Tally also runs scheduled jobs (receipt reminders, recurring-exp
 |------|--------|
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4 |
-| Database | Supabase (managed Postgres) |
-| Storage | Supabase Storage (private bucket, signed URLs) |
-| SMS/MMS | Twilio |
-| AI | Claude Haiku 4.5 (OCR) + Claude Sonnet 4.6 (reasoning) |
-| Auth | Custom phone OTP via Twilio |
-| Payments | Stripe |
+| Database + storage | Supabase (Postgres; private bucket with signed URLs for photos) |
+| Messaging | Linq (iMessage / RCS / SMS), Twilio as fallback |
+| AI | Claude Haiku 5.5 (routing, reading, categorizing), Claude Sonnet 5.5 (replies), Claude Opus 5.5 (second opinion) |
+| Auth | Custom phone one-time codes |
+| Payments | Stripe (off during the private beta) |
 | Email | Resend |
-| Monitoring | Sentry |
+| Monitoring | Sentry, Vercel Speed Insights, Vercel Web Analytics |
 | Hosting | Vercel |
 
-> **Framework rules:** This repo targets Next.js 16 / React 19 / Tailwind v4. See [`AGENTS.md`](./AGENTS.md) before writing framework code.
+> **Framework rules:** this repo targets Next.js 16 / React 19 / Tailwind v4. See
+> [`AGENTS.md`](./AGENTS.md) before writing framework code.
 
 ---
 
@@ -88,31 +110,39 @@ Beyond capture, Tally also runs scheduled jobs (receipt reminders, recurring-exp
 ```
 src/
 ├── app/
-│   ├── api/                 # Route handlers
-│   │   ├── sms/inbound/     # Twilio webhook — the main capture entrypoint
-│   │   ├── auth/            # Phone OTP request/verify/logout
-│   │   ├── receipts/        # CRUD + CSV export
-│   │   ├── billing/         # Stripe checkout, portal, webhook
-│   │   ├── cron/            # Scheduled reminders & deadline jobs
+│   ├── api/
+│   │   ├── linq/inbound/    # Linq webhook: the main entry point for messages
+│   │   ├── sms/inbound/     # Twilio webhook (fallback provider)
+│   │   ├── auth/            # Phone login: request / verify / logout
+│   │   ├── receipts/        # Edit, delete, attach or remove a photo, CSV export
+│   │   ├── cron/            # Scheduled reminders and jobs
 │   │   ├── agents/          # Month-end review agent
-│   │   ├── email-accountant/, settings/, account/, hero-optin/
-│   ├── dashboard/, login/, start/, settings/, receipts/, pricing/
-│   ├── irc/                 # Public IRC summary pages
-│   └── privacy/, terms/     # Legal pages
-├── lib/                     # Core logic (categorize, substantiation, ocr,
-│                            #   sms-handler, router, agents, billing, csv…)
-│                            #   — most have colocated *.test.ts files
-supabase/migrations/         # SQL schema & migrations (apply the numbered files in order)
-scripts/                     # Evals, red-team harness, screenshot tooling
-claude_files/                # Product docs, specs, prompts, team personas
+│   │   ├── billing/         # Stripe checkout, portal, webhook
+│   │   ├── traffic/         # Landing-page traffic sources (no personal data)
+│   │   └── hero-optin/, email-accountant/, settings/, account/, cleanup/
+│   ├── dashboard/           # Activity, to-do (cleanup), month-end review, tax season
+│   ├── receipts/[id]/       # Receipt detail / editor
+│   ├── agency/              # Agency dashboard
+│   ├── start/, login/, settings/, pricing/
+│   ├── irc/, tax-season/    # Public reference pages
+│   └── privacy/, terms/
+├── components/
+├── i18n/                    # Copy (English; existing Spanish kept, not extended)
+└── lib/                     # Core logic, most modules have a colocated *.test.ts
+supabase/migrations/         # Numbered SQL migrations, apply in order
+scripts/                     # Evals, red-team harness, cost report, screenshot tooling
+docs-site/                   # End-user help site (VitePress)
 ```
 
 Key modules in [`src/lib/`](./src/lib/):
-- [`sms-handler.ts`](./src/lib/sms-handler.ts) / [`router.ts`](./src/lib/router.ts) — inbound message handling & intent routing
-- [`categorize.ts`](./src/lib/categorize.ts) / [`ocr.ts`](./src/lib/ocr.ts) — Claude extraction & categorization
-- [`substantiation.ts`](./src/lib/substantiation.ts) — the IRS substantiation decision tree
-- [`agent.ts`](./src/lib/agent.ts), [`agents/`](./src/lib/agents/) — month-end review agent
-- [`csv.ts`](./src/lib/csv.ts) — exports
+- [`sms-handler.ts`](./src/lib/sms-handler.ts), [`turn.ts`](./src/lib/turn.ts),
+  [`router.ts`](./src/lib/router.ts): inbound handling, the turn interpreter, routing
+- [`expense.ts`](./src/lib/expense.ts), [`categorize.ts`](./src/lib/categorize.ts),
+  [`ocr.ts`](./src/lib/ocr.ts): capture, categorization and replies
+- [`substantiation.ts`](./src/lib/substantiation.ts): the IRS substantiation decision tree
+- [`linq.ts`](./src/lib/linq.ts), [`twilio.ts`](./src/lib/twilio.ts): messaging providers
+- [`agent.ts`](./src/lib/agent.ts), [`agents/`](./src/lib/agents/): month-end review agent
+- [`csv.ts`](./src/lib/csv.ts): exports
 
 ---
 
@@ -121,7 +151,8 @@ Key modules in [`src/lib/`](./src/lib/):
 ### Prerequisites
 
 - Node.js 20+
-- A Supabase project, a Twilio account (phone number), an Anthropic API key, a Stripe account, and a Resend account
+- A Supabase project, an Anthropic API key, and a Linq or Twilio account. Stripe and Resend are
+  optional for local work.
 
 ### 1. Install
 
@@ -131,7 +162,7 @@ npm install
 
 ### 2. Configure environment
 
-Create a `.env.local` in the project root. Required variables:
+Create a `.env.local` in the project root:
 
 ```bash
 # Supabase
@@ -144,20 +175,24 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 # Anthropic
 ANTHROPIC_API_KEY=
+# Optional model overrides (defaults: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5)
+# HAIKU_MODEL=
+# SONNET_MODEL=
+# OPUS_MODEL=
 
-# Twilio
+# Messaging: Linq (live provider)
+MESSAGING_PROVIDER=linq
+LINQ_API_KEY=
+LINQ_ORG_ID=
+LINQ_PHONE_NUMBER=
+LINQ_WEBHOOK_SECRET=          # whsec_... from the webhook subscription
+
+# Messaging: Twilio (fallback; used when MESSAGING_PROVIDER is unset)
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 TWILIO_PHONE_NUMBER=
-# TWILIO_WHATSAPP_FROM=        # optional
 
-# Linq (alternative provider; set MESSAGING_PROVIDER=linq to use it instead of Twilio for SMS)
-# MESSAGING_PROVIDER=linq
-# LINQ_API_KEY=
-# LINQ_PHONE_NUMBER=            # the number users text (shown on the site)
-# LINQ_WEBHOOK_SECRET=          # whsec_... from the webhook subscription create response
-
-# Stripe
+# Stripe (billing stays hidden until STRIPE_SECRET_KEY is set)
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 
@@ -165,7 +200,7 @@ STRIPE_WEBHOOK_SECRET=
 RESEND_API_KEY=
 RESEND_FROM=
 
-# Cron / internal secrets
+# Cron / internal
 CRON_SECRET=
 SUBSCRIBE_LINK_SECRET=
 ADMIN_NOTIFY_EMAIL=
@@ -176,10 +211,8 @@ NEXT_PUBLIC_SENTRY_DSN=
 
 ### 3. Set up the database
 
-Apply the numbered SQL migrations in [`supabase/migrations/`](./supabase/migrations/) to your
-Supabase project in order (`supabase db push`, or paste each into the SQL editor). Each is
-idempotent. (The old consolidated `RUN_ALL.sql` was removed: it had drifted to 0021 and re-running
-it would overwrite newer seed data.)
+Apply the numbered SQL migrations in [`supabase/migrations/`](./supabase/migrations/) in order
+(`supabase db push`, or paste each into the SQL editor). Each one is idempotent.
 
 ### 4. Run the dev server
 
@@ -187,11 +220,9 @@ it would overwrite newer seed data.)
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
-
-To exercise the SMS pipeline locally, point your Twilio number's webhook (or a tunnel like
-ngrok) at `/api/sms/inbound`. With Linq, subscribe `message.received` to
-`/api/linq/inbound?version=2026-02-03` instead.
+Open [http://localhost:3000](http://localhost:3000). To test messaging locally, point a tunnel
+(e.g. ngrok) at `/api/linq/inbound?version=2026-02-03` for Linq (`message.received` events), or
+at `/api/sms/inbound` for Twilio.
 
 ---
 
@@ -199,57 +230,57 @@ ngrok) at `/api/sms/inbound`. With Linq, subscribe `message.received` to
 
 | Command | What it does |
 |---------|--------------|
-| `npm run dev` | Start the Next.js dev server |
+| `npm run dev` | Next.js dev server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run lint` | ESLint |
-| `npm test` | Run unit tests (`*.test.ts` under `src/`) |
-| `npm run eval:categorize` | Eval categorization accuracy |
-| `npm run eval:merged` | Eval merged extraction+categorization |
-| `npm run eval:image` | Eval OCR on receipt images |
-| `npm run eval:conversation` | Eval multi-turn conversation flow |
-| `npm run eval:intent` | Eval intent classification |
-| `npm run redteam` | Red-team prompt-safety harness |
+| `npm test` | Unit tests (`*.test.ts` under `src/`) |
+| `npm run eval:turns` | Turn interpreter: what each message is and which expense it's about |
+| `npm run eval:categorize` | Categorization accuracy |
+| `npm run eval:merged` | Text parse + categorize in one call |
+| `npm run eval:image` | Reading receipt photos |
+| `npm run eval:conversation` | Multi-turn conversation flow |
+| `npm run eval:profession` / `eval:profile-build` | Profession-aware categorization |
+| `npm run cache:check` | Prompt-cache hit check |
+| `npm run redteam` | Prompt-injection / safety harness |
+| `npm run cost:report` | AI cost per user from logged usage |
 | `npm run sim:onboarding` | Simulate the onboarding conversation |
 | `npm run agent:smoke` | Smoke-test the month-end review agent |
+| `npm run seed:agency` | Seed a demo agency |
+
+Live evals call the API: the Haiku rate limit is about 50 requests a minute, so pace them.
 
 ---
 
-## Behavioral rules (when working on AI logic)
+## Behavioral rules (for any change touching the AI)
 
-These are non-negotiable for any change touching the AI:
-
-1. **Suggest, don't advise** — "typically falls under," not "you should."
+1. **Suggest, don't advise**: "typically falls under," not "you should."
 2. **Cite IRC sections** on every categorization.
-3. **Ask only when required** — the substantiation tree decides; never add questions.
-4. **The SMS is the written record** — for sub-$75 strict-category expenses, the user's text *is* the IRS-compliant documentation.
-5. Say **"documentation complete," not "audit-ready"** (legal liability).
-6. **The user has final say** — every AI decision is overridable.
-7. **Defer to professionals** — recommend a CPA for specific advice.
+3. **Ask only when required**: the substantiation tree decides; never add questions.
+4. **The text is the written record**: for strict-category expenses under $75, the user's message
+   *is* the documentation.
+5. Say **"documentation complete,"** never "audit-ready."
+6. **The user has final say**: every AI decision can be overridden.
+7. **Defer to professionals**: recommend a CPA for specific advice.
 
 ---
 
 ## Documentation
 
-Start with these, then dive into [`claude_files/`](./claude_files/):
-
 | Topic | File |
 |------|------|
-| **System architecture** (flows, data model, AI pipeline, security) | [`ARCHITECTURE.md`](./ARCHITECTURE.md) |
-| **End-user help site** (VitePress) | [`docs-site/`](./docs-site/) |
-| Product overview & positioning | [`claude_files/docs/CONTEXT.md`](./claude_files/docs/CONTEXT.md) |
-| Technical spec + DB schema + decision tree | [`claude_files/docs/SPEC.md`](./claude_files/docs/SPEC.md) |
-| AI prompts (verbatim) | [`claude_files/docs/SYSTEM-PROMPTS.md`](./claude_files/docs/SYSTEM-PROMPTS.md) |
-| IRC summaries | [`claude_files/docs/IRC-SUMMARIES.md`](./claude_files/docs/IRC-SUMMARIES.md) |
-| Why workflow, not agent | [`claude_files/docs/AGENTS-VS-WORKFLOWS.md`](./claude_files/docs/AGENTS-VS-WORKFLOWS.md) |
-| Decisions & conflict log | [`claude_files/docs/JOURNAL.md`](./claude_files/docs/JOURNAL.md) |
+| System architecture (flows, data model, AI pipeline, security) | [`ARCHITECTURE.md`](./ARCHITECTURE.md) |
+| End-user help site (VitePress) | [`docs-site/`](./docs-site/) |
+| Framework rules | [`AGENTS.md`](./AGENTS.md) |
 | Project memory for Claude Code | [`CLAUDE.md`](./CLAUDE.md) |
+
+Product specs, prompts, the decision log (`JOURNAL.md`) and the current build snapshot
+(`STATE.md`) live in `claude_files/`, a separate private repo cloned into this folder.
 
 ---
 
 ## Status
 
-V1 / beta. Working name **Tally**, beta domain **tallywhy.com**. The name is treated as
-rebrandable — see `JOURNAL.md` for the branding rationale and open items (name lock, user
-validation, legal review, CPA spot-check of IRC summaries).
-</content>
-</invoke>
+Private beta at **tallywhy.com**: US phone numbers only, a capped number of users, billing off until
+Stripe is configured. "Tally" is a working name and may change. Open items: validation with real
+self-employed users, legal review of the disclaimer, privacy policy and terms, and a CPA spot-check
+of the IRC summaries.
