@@ -2,7 +2,7 @@
 
 // Receipt detail editor (TSNAP-040/041). Edit fields → PATCH; upload photo →
 // attach-receipt; delete → DELETE. User has final say (AI overridable).
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CATEGORY_CONTEXT_FIELDS, CATEGORY_LABELS } from '@/lib/categories';
 import { useFormSubmit } from '@/lib/use-form-submit';
@@ -53,7 +53,6 @@ interface ReceiptCopy {
   uploadFailed: string;
   deleteFailed: string;
   whyTitle: string;
-  whatTitle: string;
   location: string;
   stillNeeds: string;
   needed: string;
@@ -91,6 +90,7 @@ export function ReceiptEditor({
     notes: receipt.notes ?? '',
   });
   const [flagged, setFlagged] = useState(receipt.flagged_for_cpa);
+  const [showWhyInfo, setShowWhyInfo] = useState(false);
   // `notice` carries success/progress copy; failures come from the hook's `error`.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -162,6 +162,12 @@ export function ReceiptEditor({
   // A field that already has a value stays visible so nothing saved gets hidden.
   const contextFields = CATEGORY_CONTEXT_FIELDS[form.category] ?? [];
   const shows = (k: keyof typeof form) => contextFields.includes(k) || missing.has(k) || form[k] !== '';
+  const docFields = ([
+    ['attendees', t.attendees],
+    ['business_relationship', t.businessRelationship],
+    ['location_city', t.location],
+    ['business_miles', t.businessMiles],
+  ] as const).filter(([k]) => shows(k));
 
   // One labelled input. Fields the IRS rules still need glow amber and say so.
   function Field({ k, label, wide, children }: { k: keyof typeof form; label: string; wide?: boolean; children?: React.ReactNode }) {
@@ -198,69 +204,83 @@ export function ReceiptEditor({
         </div>
       )}
 
-      <section>
-        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whatTitle}</h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {Field({ k: 'vendor', label: t.vendor })}
-          {Field({ k: 'amount', label: t.amount })}
-          {Field({
-            k: 'transaction_date',
-            label: t.date,
-            children: <input id="f-transaction_date" type="date" className="field" value={form.transaction_date} onChange={(e) => set('transaction_date', e.target.value)} />,
-          })}
-          {Field({
-            k: 'category',
-            label: t.category,
-            children: (
-              <select id="f-category" className="field" value={form.category} onChange={(e) => set('category', e.target.value)}>
-                {Object.keys(CATEGORY_LABELS).map((k) => <option key={k} value={k}>{categories[k] ?? CATEGORY_LABELS[k]}</option>)}
-              </select>
-            ),
-          })}
-          {Field({
-            k: 'payment_account',
-            label: t.paymentAccount,
-            children: (
-              <select id="f-payment_account" className="field" value={form.payment_account} onChange={(e) => set('payment_account', e.target.value)}>
-                <option value="business">{t.business}</option>
-                <option value="personal">{t.personal}</option>
-                <option value="unknown">{t.unknown}</option>
-              </select>
-            ),
-          })}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {Field({ k: 'vendor', label: t.vendor })}
+        {Field({ k: 'amount', label: t.amount })}
+        {Field({
+          k: 'transaction_date',
+          label: t.date,
+          children: <input id="f-transaction_date" type="date" className="field" value={form.transaction_date} onChange={(e) => set('transaction_date', e.target.value)} />,
+        })}
+        {Field({
+          k: 'category',
+          label: t.category,
+          children: (
+            <select id="f-category" className="field" value={form.category} onChange={(e) => set('category', e.target.value)}>
+              {Object.keys(CATEGORY_LABELS).map((k) => <option key={k} value={k}>{categories[k] ?? CATEGORY_LABELS[k]}</option>)}
+            </select>
+          ),
+        })}
+        {Field({
+          k: 'payment_account',
+          label: t.paymentAccount,
+          children: (
+            <select id="f-payment_account" className="field" value={form.payment_account} onChange={(e) => set('payment_account', e.target.value)}>
+              <option value="business">{t.business}</option>
+              <option value="personal">{t.personal}</option>
+              <option value="unknown">{t.unknown}</option>
+            </select>
+          ),
+        })}
+
+        {/* The memo: the WHY behind the expense. (i) explains why it matters. */}
+        <div className="sm:col-span-2">
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <label htmlFor="f-business_purpose" className="label mb-0">{t.businessPurpose}</label>
+            <button
+              type="button"
+              onClick={() => setShowWhyInfo((v) => !v)}
+              aria-expanded={showWhyInfo}
+              aria-controls="why-info"
+              aria-label="Why this matters"
+              className="text-muted transition-colors hover:text-foreground"
+            >
+              <Icon name="info" size={16} />
+            </button>
+            {missing.has('business_purpose') && <span className="chip chip-need ml-auto h-5 px-2 text-[0.6875rem]">{t.needed}</span>}
+          </div>
+          {showWhyInfo && (
+            <p id="why-info" className="mb-2 text-sm text-muted">
+              Your bank records what you spent, not why. A line on what it was for (the client, job or project) is the record the IRS looks for if they ever ask.
+            </p>
+          )}
+          <textarea
+            id="f-business_purpose"
+            className={`field min-h-24 resize-y ${missing.has('business_purpose') ? 'field-needed' : ''}`}
+            rows={4}
+            value={form.business_purpose}
+            onChange={(e) => set('business_purpose', e.target.value)}
+          />
         </div>
+
+        {/* Notes retired from the form (business purpose is the memo); old notes stay editable. */}
+        {receipt.notes && Field({
+          k: 'notes',
+          label: t.notes,
+          wide: true,
+          children: <textarea id="f-notes" className="field" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />,
+        })}
       </section>
 
-      <section>
-        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {Field({
-            k: 'business_purpose',
-            label: t.businessPurpose,
-            wide: true,
-            children: (
-              <textarea
-                id="f-business_purpose"
-                className={`field min-h-24 resize-y ${missing.has('business_purpose') ? 'field-needed' : ''}`}
-                rows={4}
-                value={form.business_purpose}
-                onChange={(e) => set('business_purpose', e.target.value)}
-              />
-            ),
-          })}
-          {shows('attendees') && Field({ k: 'attendees', label: t.attendees })}
-          {shows('business_relationship') && Field({ k: 'business_relationship', label: t.businessRelationship })}
-          {shows('location_city') && Field({ k: 'location_city', label: t.location })}
-          {shows('business_miles') && Field({ k: 'business_miles', label: t.businessMiles })}
-          {/* Notes retired from the form (business purpose is the memo); old notes stay editable. */}
-          {receipt.notes && Field({
-            k: 'notes',
-            label: t.notes,
-            wide: true,
-            children: <textarea id="f-notes" className="field" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />,
-          })}
-        </div>
-      </section>
+      {/* Extra details the IRS asks for on meals, travel, gifts and vehicle only. */}
+      {docFields.length > 0 && (
+        <section>
+          <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {docFields.map(([k, label]) => <Fragment key={k}>{Field({ k, label })}</Fragment>)}
+          </div>
+        </section>
+      )}
 
       <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm font-medium">
         <Icon name="flag" size={18} className="text-muted" />
