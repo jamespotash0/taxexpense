@@ -239,7 +239,8 @@ export function ReceiptEditor({
           {shows('business_relationship') && Field({ k: 'business_relationship', label: t.businessRelationship })}
           {shows('location_city') && Field({ k: 'location_city', label: t.location })}
           {shows('business_miles') && Field({ k: 'business_miles', label: t.businessMiles })}
-          {Field({
+          {/* Notes retired from the form (business purpose is the memo); old notes stay editable. */}
+          {receipt.notes && Field({
             k: 'notes',
             label: t.notes,
             wide: true,
