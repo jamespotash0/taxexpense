@@ -3,13 +3,11 @@
 // Phase C surface for the month-end review AGENT (AGENTS-VS-WORKFLOWS.md Phase 2).
 // Runs POST /api/agents/month-end-review (the agent), shows the draft it produced, lets the
 // user edit it, and sends it to their accountant via .../send — the human-in-the-loop step.
-// Also lists past runs (GET); clicking one opens it in a dismissible modal (a separate view),
-// so browsing history never disturbs the current draft.
+// Past runs are listed on the side; picking one shows it in the draft slot.
 //
 // Copy is kept in one COPY object below rather than the i18n dictionaries: this is a beta
 // feature and the agent's own output is English-only for now. Lift into src/i18n when it ships.
 import { useCallback, useEffect, useState } from 'react';
-import { Icon } from '@/components/AppIcons';
 import { useFormSubmit } from '@/lib/use-form-submit';
 
 interface FlaggedItem { id: string; reason: string }
@@ -27,9 +25,6 @@ export interface PastRun extends Draft {
 }
 
 const COPY = {
-  title: 'Month-end review',
-  blurb: 'Tally’s review agent reads this month’s expenses, checks the IRS rules, and drafts a note to your accountant. Last month’s review is drafted for you on the 2nd. You approve before anything sends.',
-  run: 'Review my month',
   running: 'Reviewing your month… (~30s)',
   rerun: 'Re-run review',
   addEmailFirst: 'Add an accountant email in Settings first',
@@ -43,7 +38,6 @@ const COPY = {
   draftOnly: 'This is a draft. Nothing is sent until you click “Send”.',
   historyTitle: 'Past reviews',
   noHistory: 'No past reviews yet.',
-  close: 'Close',
 };
 
 const STATUS_LABEL: Record<Draft['status'], string> = {
@@ -158,71 +152,58 @@ function DraftEditor({
   );
 }
 
-// `linkedRun`: the draft opened by the auto-draft text's link (/dashboard?review=<runId>), shown for approval.
-export function MonthEndReview({ hasAccountantEmail, linkedRun }: { hasAccountantEmail: boolean; linkedRun?: PastRun }) {
+// Page layout for /dashboard/review: `children` (the user's own month summary, server-rendered)
+// and the optional accountant draft in the main column; past reviews on the side. Picking a past
+// review swaps it into the draft slot. `linkedRun` opens the run from the auto-draft text link.
+export function MonthEndReview({
+  hasAccountantEmail,
+  month,
+  initialRuns,
+  linkedRun,
+  children,
+}: {
+  hasAccountantEmail: boolean;
+  month: string;
+  initialRuns: PastRun[];
+  linkedRun?: PastRun;
+  children: React.ReactNode;
+}) {
   const run = useFormSubmit();
   const send = useFormSubmit();
-  const sendModal = useFormSubmit();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [subject, setSubject] = useState('');
-  const [bodyText, setBodyText] = useState('');
+  const [history, setHistory] = useState<PastRun[]>(initialRuns);
+  const [current, setCurrent] = useState<(Draft & { runId?: string; createdAt?: string }) | null>(
+    linkedRun ?? initialRuns.find((r) => r.month === month) ?? null,
+  );
+  const [subject, setSubject] = useState(current?.subject ?? '');
+  const [bodyText, setBodyText] = useState(current?.body ?? '');
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [history, setHistory] = useState<PastRun[]>([]);
-  const [open, setOpen] = useState(false);
 
-  // Past-run modal ("a new view"): its own editable copy + send state, so opening one never
-  // touches the current-month draft above.
-  const [viewing, setViewing] = useState<PastRun | null>(linkedRun ?? null);
-  const [viewSubject, setViewSubject] = useState(linkedRun?.subject ?? '');
-  const [viewBody, setViewBody] = useState(linkedRun?.body ?? '');
-  const [viewSentTo, setViewSentTo] = useState<string | null>(null);
-
-  const loadHistory = useCallback(async () => {
-    try {
-      const res = await fetch('/api/agents/month-end-review');
-      const data = await res.json();
-      if (data?.ok && Array.isArray(data.runs)) setHistory(data.runs as PastRun[]);
-    } catch {
-      // History is supplementary — a failed fetch shouldn't break the run surface.
-    }
+  const show = useCallback((d: Draft & { runId?: string; createdAt?: string }) => {
+    setCurrent(d);
+    setSubject(d.subject);
+    setBodyText(d.body);
+    setSentTo(null);
   }, []);
 
-
-  // Escape closes the top-most layer: the past-run view first, then the sheet.
   useEffect(() => {
-    if (!open && !viewing) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (viewing) setViewing(null);
-      else setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, viewing]);
-
-  function openSheet() {
-    setOpen(true);
-    void loadHistory();
-  }
-
-  function openRun(r: PastRun) {
-    setViewing(r);
-    setViewSubject(r.subject);
-    setViewBody(r.body);
-    setViewSentTo(null);
-  }
+    if (linkedRun) document.getElementById('accountant')?.scrollIntoView({ block: 'start' });
+  }, [linkedRun]);
 
   async function review() {
     setSentTo(null);
     const { ok, data } = await run.submit<{ draft: Draft }>('/api/agents/month-end-review', {
-      body: {}, // current month; a month selector would pass { month } here
+      body: { month },
       errorMessage: 'The review could not run. Try again.',
     });
     if (ok && data?.draft) {
-      setDraft(data.draft);
-      setSubject(data.draft.subject);
-      setBodyText(data.draft.body);
-      void loadHistory(); // the new run is now part of history
+      show(data.draft);
+      try {
+        const res = await fetch('/api/agents/month-end-review');
+        const h = await res.json();
+        if (h?.ok && Array.isArray(h.runs)) setHistory(h.runs as PastRun[]);
+      } catch {
+        // History is supplementary.
+      }
     }
   }
 
@@ -235,89 +216,74 @@ export function MonthEndReview({ hasAccountantEmail, linkedRun }: { hasAccountan
     if (ok) setSentTo(data?.sent_to ?? '');
   }
 
-  async function sendViewing() {
-    setViewSentTo(null);
-    const { ok, data } = await sendModal.submit<{ sent_to: string }>('/api/agents/month-end-review/send', {
-      body: { subject: viewSubject, body: viewBody },
-      errorMessage: 'Could not send the draft.',
-    });
-    if (ok) setViewSentTo(data?.sent_to ?? '');
-  }
-
-  const closeBtn = (onClick: () => void) => (
-    <button
-      onClick={onClick}
-      aria-label={COPY.close}
-      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-fill text-muted hover:text-foreground"
-    >
-      <Icon name="close" size={18} />
-    </button>
-  );
+  const viewingPast = current && current.month !== month;
 
   return (
-    <>
-      <button onClick={openSheet} className="btn btn-secondary btn-sm">
-        <Icon name="sparkle" size={16} />
-        {COPY.title}
-      </button>
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-10">
+      <div className="min-w-0 space-y-10">
+        {children}
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#0b0b12]/45 sm:items-start sm:p-8"
-          onClick={() => setOpen(false)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label={COPY.title}
-            className="rise-in mt-16 w-full max-w-2xl rounded-t-[28px] bg-white p-5 shadow-[0_24px_64px_-16px_rgba(11,11,18,0.35)] sm:my-8 sm:rounded-[28px] sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold tracking-[-0.02em]">{COPY.title}</h2>
-          <p className="mt-1 max-w-prose text-sm text-muted">{COPY.blurb}</p>
-        </div>
-        {closeBtn(() => setOpen(false))}
+        <section id="accountant" className="scroll-mt-24 rounded-2xl border border-border p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-[-0.02em]">
+                {viewingPast ? `${monthLabel(current.month)} note to your accountant` : 'Send it to your accountant'}
+              </h2>
+              <p className="mt-1 max-w-prose text-sm text-muted">
+                Optional. Tally drafts a note about this month for your accountant. Nothing sends until you click Send.
+              </p>
+            </div>
+            {viewingPast ? (
+              <button onClick={() => setCurrent(history.find((r) => r.month === month) ?? null)} className="btn btn-secondary btn-sm">Back to this month</button>
+            ) : (
+              <button onClick={review} disabled={run.busy} className="btn btn-primary btn-sm">
+                {run.busy ? COPY.running : current ? COPY.rerun : 'Draft the note'}
+              </button>
+            )}
+          </div>
+          {run.error && <p className="mt-3 text-sm text-error-600">{run.error}</p>}
+          {current && (
+            <div className="mt-5 border-t border-border pt-5">
+              <DraftEditor
+                draft={current}
+                subject={subject}
+                onSubject={setSubject}
+                body={bodyText}
+                onBody={setBodyText}
+                onSend={sendDraft}
+                sending={send.busy}
+                sendError={send.error}
+                sentTo={sentTo}
+                hasAccountantEmail={hasAccountantEmail}
+              />
+              {!hasAccountantEmail && (
+                <p className="mt-3 text-sm text-muted">
+                  <a href="/settings" className="font-medium text-foreground underline">Add your accountant&rsquo;s email</a> to send it.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
       </div>
-      <button onClick={review} disabled={run.busy} className="btn btn-primary mt-4 w-full sm:w-auto">
-        {run.busy ? COPY.running : draft ? COPY.rerun : COPY.run}
-      </button>
 
-      {run.error && <p className="mt-3 text-sm text-error-600">{run.error}</p>}
-
-      {draft && (
-        <div className="mt-5 rounded-3xl bg-fill p-5">
-          <DraftEditor
-            draft={draft}
-            subject={subject}
-            onSubject={setSubject}
-            body={bodyText}
-            onBody={setBodyText}
-            onSend={sendDraft}
-            sending={send.busy}
-            sendError={send.error}
-            sentTo={sentTo}
-            hasAccountantEmail={hasAccountantEmail}
-          />
-        </div>
-      )}
-
-      {/* Past runs — click one to open it in the modal below */}
-      <div className="mt-5 border-t border-border pt-4">
-        <p className="text-sm font-semibold">{COPY.historyTitle}</p>
+      <aside className="mt-10 lg:sticky lg:top-10 lg:mt-0">
+        <h2 className="text-sm font-semibold">{COPY.historyTitle}</h2>
         {history.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">{COPY.noHistory}</p>
+          <p className="mt-2 text-sm text-muted">{COPY.noHistory}</p>
         ) : (
-          <ul className="mt-1 divide-y divide-border">
+          <ul className="mt-2 divide-y divide-border">
             {history.map((r) => (
               <li key={r.runId}>
                 <button
-                  onClick={() => openRun(r)}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm text-foreground hover:text-primary"
+                  onClick={() => {
+                    show(r);
+                    document.getElementById('accountant')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  aria-current={current && 'runId' in current && current.runId === r.runId ? 'true' : undefined}
+                  className="flex w-full flex-col gap-0.5 py-2.5 text-left text-sm hover:text-accent aria-[current]:font-semibold"
                 >
-                  <span className="font-semibold">{monthLabel(r.month)}</span>
-                  <span className="shrink-0 text-xs text-muted">
+                  <span className="font-medium">{monthLabel(r.month)}</span>
+                  <span className="text-xs text-muted">
                     {r.flagged.length} flagged · {STATUS_LABEL[r.status]} · {runDate(r.createdAt)}
                   </span>
                 </button>
@@ -325,48 +291,7 @@ export function MonthEndReview({ hasAccountantEmail, linkedRun }: { hasAccountan
             ))}
           </ul>
         )}
-      </div>
-
-          </section>
-        </div>
-      )}
-
-      {/* Past-run view, layered over the sheet: backdrop, close button, or Escape dismisses */}
-      {viewing && (
-        <div
-          className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto bg-[#0b0b12]/45 sm:items-start sm:p-8"
-          onClick={() => setViewing(null)}
-        >
-          <div
-            className="rise-in mt-16 w-full max-w-2xl rounded-t-[28px] bg-white p-5 shadow-[0_24px_64px_-16px_rgba(11,11,18,0.35)] sm:my-8 sm:rounded-[28px] sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 pb-2">
-              <div>
-                <h3 className="text-lg font-bold tracking-[-0.02em]">{monthLabel(viewing.month)} review</h3>
-                <p className="mt-0.5 text-xs text-muted">
-                  {STATUS_LABEL[viewing.status]} · {runDate(viewing.createdAt)}
-                </p>
-              </div>
-              {closeBtn(() => setViewing(null))}
-            </div>
-            <div className="mt-4">
-              <DraftEditor
-                draft={viewing}
-                subject={viewSubject}
-                onSubject={setViewSubject}
-                body={viewBody}
-                onBody={setViewBody}
-                onSend={sendViewing}
-                sending={sendModal.busy}
-                sendError={sendModal.error}
-                sentTo={viewSentTo}
-                hasAccountantEmail={hasAccountantEmail}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      </aside>
+    </div>
   );
 }

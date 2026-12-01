@@ -153,11 +153,12 @@ export async function storePhotoBuffer(
   return { path, signedUrl: signed.signedUrl };
 }
 
-/** Mint a fresh signed URL for an already-stored receipt path. */
-export async function getSignedReceiptUrl(path: string): Promise<string> {
+/** Mint a fresh signed URL for an already-stored receipt path. `download` (a filename) makes the
+ *  link save the file instead of opening it. */
+export async function getSignedReceiptUrl(path: string, download?: string): Promise<string> {
   const { data, error } = await getSupabaseAdmin().storage
     .from(RECEIPTS_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS, download ? { download } : undefined);
   if (error || !data) throw error ?? new Error('sign_url_failed');
   return data.signedUrl;
 }
@@ -313,3 +314,13 @@ export async function parseAndCategorizeText(
 }
 
 export { RECEIPTS_BUCKET };
+
+/** Signed URLs for many receipt paths in one call (dashboard thumbnails). path → url. */
+export async function getSignedReceiptUrls(paths: string[]): Promise<Map<string, string>> {
+  if (paths.length === 0) return new Map();
+  const { data, error } = await getSupabaseAdmin().storage
+    .from(RECEIPTS_BUCKET)
+    .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+  if (error || !data) return new Map();
+  return new Map(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+}

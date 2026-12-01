@@ -66,14 +66,14 @@ export function ReceiptEditor({
   photoUrl,
   t,
   categories,
-  explainer,
+  downloadUrl = null,
 }: {
   receipt: Receipt;
   photoUrl: string | null;
   t: ReceiptCopy;
   categories: Record<string, string>;
-  /** IRC explainer, shown inline on phones (desktop shows it in the sidebar). */
-  explainer?: React.ReactNode;
+  /** Signed URL that saves the photo with a readable filename. */
+  downloadUrl?: string | null;
 }) {
   const router = useRouter();
   const { busy, error, submit } = useFormSubmit();
@@ -193,9 +193,21 @@ export function ReceiptEditor({
       )}
 
       {photoUrl ? (
-        <div className="sheet flex justify-center p-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl} alt={t.photo} className="max-h-80 rounded-2xl object-contain" />
+        <div className="sheet p-3">
+          <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="flex justify-center" aria-label={`${t.photo} (full size)`}>
+            {receipt.photo_url?.toLowerCase().endsWith('.pdf') ? (
+              <iframe src={photoUrl} title={t.photo} className="pointer-events-none h-96 w-full rounded-2xl bg-white" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt={t.photo} className="max-h-96 rounded-2xl object-contain" />
+            )}
+          </a>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {downloadUrl && (
+              <a href={downloadUrl} className="btn btn-primary btn-sm"><Icon name="download" size={16} />Download</a>
+            )}
+            <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-white btn-sm">Open full size</a>
+          </div>
         </div>
       ) : receipt.needs_receipt ? (
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-warning-500 bg-warning-50 px-4 py-8 text-center text-[0.9375rem] font-semibold text-warning-700 transition-colors hover:bg-[#ffedc4]">
@@ -275,7 +287,6 @@ export function ReceiptEditor({
         </span>
       </div>
 
-      {explainer}
 
       <div className="border-t border-border pt-6">
         <button onClick={remove} disabled={busy} className="btn btn-danger btn-sm">

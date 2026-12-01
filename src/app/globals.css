@@ -136,19 +136,21 @@ body {
 /* ── App world (dashboard, receipts, cleanup, settings, login, agency, IRC, legal) ──
    Consumer-fintech clarity (Lemonade / Jerry / Robinhood class, founder-pinned). Scoped to
    .app so the landing page keeps its own tokens. White ground, gray fills instead of borders,
-   one electric violet, green = documentation complete, amber = needs you. */
+   the landing's ink + red (one brand), green = documentation complete, amber = needs you. */
 .app {
   --color-background: #ffffff;
   --color-surface: #ffffff;
-  --color-foreground: #0b0b12;
-  --color-muted: #696978;
-  --color-border: #ececf1;
-  --color-primary: #4f3bff;
-  --color-primary-hover: #3d2ae0;
-  --color-primary-50: #efedff;
-  --color-accent: #4f3bff;
-  --color-accent-hover: #3d2ae0;
-  --color-accent-50: #efedff;
+  --color-foreground: #101210;
+  --color-muted: #6f726d;
+  --color-border: #ebebe8;
+  --color-primary: #101210;
+  --color-primary-hover: #d92d20;
+  --color-primary-50: #f3f3f1;
+  --color-accent: #d92d20;
+  --color-accent-hover: #b42318;
+  --color-accent-50: #fdecea;
+  --color-fill: #f5f5f3;
+  --color-fill-strong: #ebebe8;
   --color-success-50: #e3f8ee;
   --color-success-500: #00b86b;
   --color-success-600: #00965a;
@@ -168,7 +170,7 @@ body {
   caret-color: var(--color-primary);
   -webkit-tap-highlight-color: transparent;
 }
-.app ::selection { background: var(--color-primary-50); color: var(--color-primary-hover); }
+.app ::selection { background: var(--color-accent-50); color: var(--color-foreground); }
 .app :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 10px; }
 .app a { text-underline-offset: 3px; }
 .app { scrollbar-color: var(--color-fill-strong) transparent; }

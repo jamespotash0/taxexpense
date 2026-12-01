@@ -1,4 +1,4 @@
-// Year-end cleanup panel (TSNAP-EPIC-9). Server Component. Scans a tax year's
+// To do (was "Year-end cleanup", TSNAP-EPIC-9): the one place for what needs the user. Server Component. Scans a tax year's
 // receipts and lists fixable gaps, each linking to the receipt to resolve.
 // Deterministic by default; ?memo=1 adds the vague-memo Haiku pass. We SUGGEST,
 // never advise (CLAUDE.md #1); copy says "documentation complete" (CLAUDE.md #5).
@@ -72,7 +72,7 @@ export default async function CleanupPage({
 
   return (
     <AppShell nav={t.app.nav} active="cleanup" showAgency={agencyIds.length > 0}>
-      <h1 className="text-[2rem] font-bold leading-tight tracking-[-0.03em]">{c.title}</h1>
+      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em] lg:text-[2rem]">To do</h1>
       <p className="mt-2 max-w-lg text-[0.9375rem] text-muted">{fmt(c.subtitle, { year })}</p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">

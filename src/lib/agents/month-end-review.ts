@@ -214,7 +214,7 @@ export async function draftPendingMonthEndReviews(month: string, deadlineMs: num
         u.phone_number,
         `Your ${monthName(month)} review for your accountant is ready` +
           (flags ? ` (${flags} item${flags === 1 ? '' : 's'} flagged)` : '') +
-          `. Take a look and approve it here: ${base}/dashboard?review=${draft.runId}`,
+          `. Take a look and approve it here: ${base}/dashboard/review?run=${draft.runId}`,
       );
       drafted++;
     } catch (err) {
