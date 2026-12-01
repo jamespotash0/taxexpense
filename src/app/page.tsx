@@ -28,7 +28,7 @@ const STRUCTURED_DATA = {
       '@id': `${SITE_URL}/#org`,
       name: 'Tally',
       url: SITE_URL,
-      logo: `${SITE_URL}/icon-512.png`,
+      logo: `${SITE_URL}/icon-512.png?v=2`,
       ...(SOCIAL_LINKS.length && { sameAs: SOCIAL_LINKS.map((s) => s.href) }),
     },
     { '@type': 'WebSite', name: 'Tally', url: SITE_URL, publisher: { '@id': `${SITE_URL}/#org` } },
