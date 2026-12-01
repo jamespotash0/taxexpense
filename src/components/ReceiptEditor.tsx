@@ -139,6 +139,12 @@ export function ReceiptEditor({
     }
   }
 
+  async function removePhoto() {
+    if (!confirm('Remove this photo?')) return;
+    const { ok } = await submit(`/api/receipts/${receipt.id}/attach-receipt`, { method: 'DELETE', errorMessage: t.saveFailed });
+    if (ok) router.refresh();
+  }
+
   async function remove() {
     if (!confirm(t.confirmDelete)) return;
     const { ok } = await submit(`/api/receipts/${receipt.id}`, { method: 'DELETE', errorMessage: t.deleteFailed });
@@ -322,6 +328,7 @@ export function ReceiptEditor({
                 <a href={downloadUrl} className="btn btn-primary btn-sm"><Icon name="download" size={16} />Download</a>
               )}
               <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">Open full size</a>
+              <button onClick={removePhoto} disabled={busy} className="btn btn-secondary btn-sm"><Icon name="trash" size={16} />Remove</button>
             </div>
           </div>
         ) : receipt.needs_receipt ? (
