@@ -9,6 +9,7 @@ import { getUserAgencyIds } from '@/lib/agency';
 import { AppShell } from '@/components/AppShell';
 import { Icon } from '@/components/AppIcons';
 import { ReceiptEditor } from '@/components/ReceiptEditor';
+import { CategoryLink, StatusDot } from '@/components/ReceiptRow';
 import { formatMoney, formatDate } from '@/lib/format';
 import { getI18n } from '@/i18n/server';
 
@@ -34,31 +35,28 @@ export default async function ReceiptDetailPage({ params }: { params: Promise<{ 
     receipt.category && receipt.category in t.app.categories
       ? (t.app.categories as Record<string, string>)[receipt.category]
       : t.app.categories.uncategorized;
-  // Status is the header's color edge: amber needs you, green complete.
-  const needs = !receipt.substantiation_complete && (receipt.needs_receipt || (receipt.substantiation_missing_fields?.length ?? 0) > 0);
-  const edge = needs ? 'border-l-warning-500' : receipt.substantiation_complete ? 'border-l-success-500' : 'border-l-border';
-
   return (
-    <AppShell nav={t.app.nav} showAgency={agencyIds.length > 0} width="max-w-3xl">
+    <AppShell nav={t.app.nav} showAgency={agencyIds.length > 0} width="max-w-5xl">
       <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-muted transition-colors hover:text-foreground">
         <Icon name="back" size={18} />
         {t.app.nav.back.replace(/^←\s*/, '')}
       </Link>
 
-      <header className={`mt-6 border-l-4 pl-5 ${edge}`}>
-        <h1 className="text-[1.375rem] font-semibold tracking-[-0.02em]">{receipt.vendor ?? r.title}</h1>
-        <p className="display-amount mt-2">{formatMoney(receipt.amount_cents)}</p>
-        <p className="mt-2 text-[0.9375rem] text-muted">
-          {formatDate(receipt.transaction_date)} ·{' '}
-          {receipt.irc_section ? (
-            <Link href={`/irc/${receipt.irc_section}`} className="underline decoration-border underline-offset-[3px] hover:text-foreground hover:decoration-foreground">
-              {category} <span className="num">§{receipt.irc_section}</span>
-            </Link>
-          ) : category}
-        </p>
+      <header className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 border-b border-border pb-5">
+        <div className="min-w-0">
+          <h1 className="truncate text-[1.5rem] font-semibold tracking-[-0.02em]">{receipt.vendor ?? r.title}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+            <span className="num">{formatDate(receipt.transaction_date)}</span>
+            <span aria-hidden>·</span>
+            {receipt.irc_section ? <CategoryLink category={receipt.category} irc={receipt.irc_section} /> : <span>{category}</span>}
+            <span aria-hidden>·</span>
+            <StatusDot r={receipt} labels={t.app.badge} />
+          </p>
+        </div>
+        <p className="num text-[1.5rem] font-semibold tracking-[-0.02em]">{formatMoney(receipt.amount_cents)}</p>
       </header>
 
-      <div className="mt-8">
+      <div className="mt-6">
         <ReceiptEditor receipt={receipt} photoUrl={photoUrl} downloadUrl={downloadUrl} t={r} categories={t.app.categories} />
       </div>
     </AppShell>

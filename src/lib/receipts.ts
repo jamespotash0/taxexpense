@@ -152,43 +152,78 @@ export type ReceiptFilter = 'all' | 'needs_attention' | 'this_month';
 
 const NEEDS_ATTENTION = 'needs_receipt.eq.true,substantiation_complete.eq.false';
 
-/** List receipts for the dashboard (org-scoped, newest first, paginated + filtered).
- *  `year` limits to that calendar year's transaction dates; `search` matches vendor or memo. */
-export async function listReceipts(
-  orgId: string,
-  opts: { filter?: ReceiptFilter; limit?: number; offset?: number; year?: number; search?: string } = {},
-): Promise<{ rows: ReceiptRow[]; hasMore: boolean }> {
-  const limit = Math.min(opts.limit ?? 20, 500);
-  const offset = opts.offset ?? 0;
-  let q = orgTable('receipts', orgId)
-    .select()
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit); // fetch one extra to detect hasMore
+/** Dashboard filters. `period` is a year ('2026') or a month ('2026-11'); `status` open = needs the user. */
+export interface ReceiptQuery {
+  filter?: ReceiptFilter;
+  period?: string;
+  category?: string;
+  status?: 'open' | 'done';
+  search?: string;
+}
 
+/** 'YYYY' or 'YYYY-MM' → inclusive [from, to] dates; anything else → null (no date filter). */
+export function periodRange(period: string | undefined | null): [string, string] | null {
+  const y = /^(\d{4})$/.exec(period ?? '');
+  if (y) return [`${y[1]}-01-01`, `${y[1]}-12-31`];
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period ?? '');
+  if (!m) return null;
+  const last = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+  return [`${m[1]}-${m[2]}-01`, `${m[1]}-${m[2]}-${String(last).padStart(2, '0')}`];
+}
+
+// Shared by the dashboard list and the export so a download matches what's on screen.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyQuery<Q extends { gte: any; lte: any; eq: any; or: any }>(q: Q, opts: ReceiptQuery): Q {
   if (opts.filter === 'this_month') q = q.gte('transaction_date', monthStart());
-  if (opts.year) q = q.gte('transaction_date', `${opts.year}-01-01`).lte('transaction_date', `${opts.year}-12-31`);
+  const range = periodRange(opts.period);
+  if (range) q = q.gte('transaction_date', range[0]).lte('transaction_date', range[1]);
+  if (opts.category) q = q.eq('category', opts.category);
+  if (opts.status === 'done') q = q.eq('substantiation_complete', true);
 
   // Strip PostgREST filter syntax so user text can't break out of the .or() expression.
   const term = opts.search?.replace(/[,()"\\%*:]/g, '').trim();
   const search = term ? `vendor.ilike.%${term}%,business_purpose.ilike.%${term}%,notes.ilike.%${term}%` : null;
-  const needs = opts.filter === 'needs_attention';
+  const needs = opts.filter === 'needs_attention' || opts.status === 'open';
   if (needs && search) q = q.or(`and(or(${NEEDS_ATTENTION}),or(${search}))`);
   else if (needs) q = q.or(NEEDS_ATTENTION);
   else if (search) q = q.or(search);
+  return q;
+}
 
+/** List receipts (org-scoped, paginated + filtered). Newest LOGGED first by default (the router's
+ *  "last expense" relies on that); `byDate` sorts by transaction date for the dashboard ledger. */
+export async function listReceipts(
+  orgId: string,
+  opts: ReceiptQuery & { limit?: number; offset?: number; byDate?: boolean } = {},
+): Promise<{ rows: ReceiptRow[]; hasMore: boolean }> {
+  const limit = Math.min(opts.limit ?? 20, 500);
+  const offset = opts.offset ?? 0;
+  let base = orgTable('receipts', orgId).select();
+  if (opts.byDate) base = base.order('transaction_date', { ascending: false, nullsFirst: false });
+  const q = applyQuery(
+    base.order('created_at', { ascending: false }).range(offset, offset + limit), // one extra → hasMore
+    opts,
+  );
   const { data, error } = await q;
   if (error) throw error;
   const all = (data as unknown as ReceiptRow[]) ?? [];
   return { rows: all.slice(0, limit), hasMore: all.length > limit };
 }
 
-/** All receipts for an org (optionally one calendar year), newest first, for export (TSNAP-042/043). */
-export async function getAllReceiptsForExport(orgId: string, year?: number): Promise<ReceiptRow[]> {
-  let q = orgTable('receipts', orgId).select();
-  if (year) q = q.gte('transaction_date', `${year}-01-01`).lte('transaction_date', `${year}-12-31`);
-  const { data, error } = await q.order('transaction_date', { ascending: false });
+/** All receipts matching the dashboard filters, newest first, for export (TSNAP-042/043). */
+export async function getAllReceiptsForExport(orgId: string, opts: ReceiptQuery = {}): Promise<ReceiptRow[]> {
+  const { data, error } = await applyQuery(orgTable('receipts', orgId).select(), opts).order('transaction_date', { ascending: false });
   if (error) throw error;
   return (data as unknown as ReceiptRow[]) ?? [];
+}
+
+/** Months ('YYYY-MM') the org has receipts in, newest first, for the period picker.
+ *  ponytail: reads every row's date; switch to a SQL distinct/RPC past ~10k receipts per org. */
+export async function getReceiptMonths(orgId: string): Promise<string[]> {
+  const { data, error } = await orgTable('receipts', orgId).select('transaction_date').not('transaction_date', 'is', null);
+  if (error) throw error;
+  const set = new Set(((data as unknown as { transaction_date: string }[]) ?? []).map((r) => r.transaction_date.slice(0, 7)));
+  return [...set].sort().reverse();
 }
 
 /**

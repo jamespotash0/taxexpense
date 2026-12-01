@@ -18,7 +18,7 @@ export default async function AppTaxSeasonPage({ searchParams }: { searchParams:
 
   return (
     <AppShell nav={t.app.nav} active="tax" showAgency={agencyIds.length > 0} width="max-w-3xl">
-      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em] lg:text-[2rem]">Tax season</h1>
+      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em]">Tax season</h1>
       <p className="mt-1 text-[0.9375rem] text-muted">Dates, extensions, and where to go, for your business type.</p>
       <nav className="seg mt-5 max-w-full overflow-x-auto" aria-label="Business type">
         {TYPES.map((x) => (

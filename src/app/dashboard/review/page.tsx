@@ -36,7 +36,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const label = new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const max = Math.max(1, ...s.byCategory.map((c) => c.total_cents));
 
-  const stat = 'rounded-2xl border border-border px-3 py-3 sm:px-5 sm:py-4';
+  const stat = 'min-w-0 px-4 py-3 sm:px-5 sm:py-4';
+  const big = 'num mt-0.5 truncate text-lg font-semibold tracking-[-0.02em] sm:text-2xl';
   const h2 = 'text-lg font-semibold tracking-[-0.02em]';
   const line = (c: CategoryLine, sub: string) => (
     <li key={c.category} className="flex items-baseline justify-between gap-4 py-3">
@@ -50,31 +51,27 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell nav={t.app.nav} active="review" showAgency={agencyIds.length > 0} width="max-w-6xl">
-      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em] lg:text-[2rem]">{label} review</h1>
+      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em]">{label} review</h1>
       <p className="mt-1 text-[0.9375rem] text-muted">Where your money went last month, what keeps charging you, and anything still open.</p>
 
       <div className="mt-8">
         <MonthEndReview hasAccountantEmail={!!user.accountant_email} month={month} initialRuns={runs} linkedRun={runs.find((r) => r.runId === run)}>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
             <div className={stat}>
-              <p className="text-xs text-muted sm:text-sm"><span className="sm:hidden">Spending</span><span className="hidden sm:inline">Business spending</span></p>
-              <p className="num mt-1 text-lg font-semibold tracking-[-0.03em] sm:text-[1.75rem]">{formatMoney(s.spent_cents)}</p>
+              <p className="truncate text-xs text-muted sm:text-sm"><span className="sm:hidden">Spending</span><span className="hidden sm:inline">Business spending</span></p>
+              <p className={big}>{formatMoney(s.spent_cents)}</p>
             </div>
             <div className={stat}>
-              <p className="text-xs text-muted sm:text-sm">Deductible</p>
-              <p className="num mt-1 text-lg font-semibold tracking-[-0.03em] sm:text-[1.75rem]">{formatMoney(s.deductible_cents)}</p>
+              <p className="truncate text-xs text-muted sm:text-sm">Deductible</p>
+              <p className={big}>{formatMoney(s.deductible_cents)}</p>
             </div>
-            {s.open_count > 0 ? (
-              <Link href="/dashboard/cleanup" className={`${stat} border-l-[3px] border-l-warning-500 transition-colors hover:bg-fill`}>
-                <p className="text-xs text-muted sm:text-sm">Still open</p>
-                <p className="num mt-1 text-lg font-semibold tracking-[-0.03em] sm:text-[1.75rem]">{s.open_count}</p>
-              </Link>
-            ) : (
-              <div className={`${stat} border-l-[3px] border-l-success-500`}>
-                <p className="text-xs text-muted sm:text-sm">Still open</p>
-                <p className="mt-1.5 text-sm font-semibold sm:mt-2.5 sm:text-[0.9375rem]">{s.count > 0 ? 'All documented' : 'Nothing logged'}</p>
-              </div>
-            )}
+            <Link href="/dashboard/cleanup" className={`${stat} transition-colors hover:bg-[#fafaf8]`}>
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted sm:text-sm">
+                <span aria-hidden className={`size-1.5 rounded-full ${s.open_count > 0 ? 'bg-warning-500' : 'bg-success-500'}`} />
+                Still open
+              </p>
+              <p className={big}>{s.open_count > 0 ? s.open_count : <span className="text-base font-medium sm:text-lg">{s.count > 0 ? 'None' : 'Nothing logged'}</span>}</p>
+            </Link>
           </div>
 
           <section>

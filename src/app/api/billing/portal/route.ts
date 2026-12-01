@@ -13,7 +13,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   const base = getAppBase(req);
   try {
-    const url = await createPortalSession(customerId, `${base}/settings/billing`);
+    const url = await createPortalSession(customerId, `${base}/settings?tab=billing`);
     return NextResponse.json({ url });
   } catch (err) {
     return serverError('portal_failed', err, { user: user.id });

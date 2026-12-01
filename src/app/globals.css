@@ -226,6 +226,20 @@ body {
   .row-press:active { transform: scale(0.985); }
 }
 
+/* Desktop is its own view, not a stretched phone: denser, squarer controls (pointer, not thumb).
+   Phone keeps the 44px touch targets and pill shapes above. */
+@layer components { @media (min-width: 1024px) {
+  .app .btn { min-height: 2.25rem; padding: 0 0.9rem; border-radius: 10px; font-size: 0.875rem; }
+  .app .btn-sm { min-height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
+  .app .field { min-height: 2.25rem; padding: 0.4rem 0.75rem; border-radius: 10px; font-size: 0.875rem; background-color: #fff; border: 1px solid var(--color-border); }
+  .app .field:hover { background-color: #fff; border-color: #d6d6d2; }
+  .app .field:focus { border-color: var(--color-foreground); box-shadow: 0 0 0 3px var(--color-primary-50); }
+  .app .field-needed { background-color: var(--color-warning-50); border-color: var(--color-warning-500); }
+  .app select.field { padding-right: 2.25rem; background-position: right 0.7rem center; }
+  .app .seg { border-radius: 10px; padding: 0.2rem; }
+  .app .seg > * { min-height: 1.85rem; padding: 0 0.75rem; border-radius: 8px; font-size: 0.8125rem; }
+} }
+
 /* The one authored moment: the documented bar fills in when the dashboard lands. */
 @keyframes bar-grow { from { transform: scaleX(0.02); } to { transform: none; } }
 .bar-fill { transform-origin: left center; animation: bar-grow 1.2s var(--ease-out-expo) 0.15s both; }

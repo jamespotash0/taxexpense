@@ -182,49 +182,19 @@ export function ReceiptEditor({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
+      <div className="min-w-0 space-y-8">
       {(missingLabels.length > 0 || (receipt.needs_receipt && !photoUrl)) && (
-        <div className="rounded-3xl bg-warning-50 px-5 py-4 text-warning-700">
+        <div className="rounded-xl bg-warning-50 px-4 py-3 text-warning-700">
           <p className="text-sm font-semibold">{t.stillNeeds}</p>
-          <p className="mt-1 text-[0.9375rem]">
+          <p className="mt-0.5 text-sm">
             {[...(receipt.needs_receipt && !photoUrl ? [t.photo] : []), ...missingLabels].join(' · ')}
           </p>
         </div>
       )}
 
-      {photoUrl ? (
-        <div className="sheet p-3">
-          <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="flex justify-center" aria-label={`${t.photo} (full size)`}>
-            {receipt.photo_url?.toLowerCase().endsWith('.pdf') ? (
-              <iframe src={photoUrl} title={t.photo} className="pointer-events-none h-96 w-full rounded-2xl bg-white" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt={t.photo} className="max-h-96 rounded-2xl object-contain" />
-            )}
-          </a>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {downloadUrl && (
-              <a href={downloadUrl} className="btn btn-primary btn-sm"><Icon name="download" size={16} />Download</a>
-            )}
-            <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-white btn-sm">Open full size</a>
-          </div>
-        </div>
-      ) : receipt.needs_receipt ? (
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-warning-500 bg-warning-50 px-4 py-8 text-center text-[0.9375rem] font-semibold text-warning-700 transition-colors hover:bg-[#ffedc4]">
-          <input type="file" accept="image/*,.pdf" className="sr-only" onChange={upload} disabled={busy} />
-          <Icon name="camera" size={28} />
-          {t.uploadPrompt}
-        </label>
-      ) : (
-        <label className="btn btn-secondary btn-sm cursor-pointer">
-          <input type="file" accept="image/*,.pdf" className="sr-only" onChange={upload} disabled={busy} />
-          <Icon name="camera" size={16} />
-          {t.replacePhoto}
-        </label>
-      )}
-
       <section>
-        <h2 className="text-lg font-bold tracking-[-0.02em]">{t.whyTitle}</h2>
+        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whyTitle}</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {Field({ k: 'business_purpose', label: t.businessPurpose, wide: true })}
           {Field({ k: 'attendees', label: t.attendees })}
@@ -241,7 +211,7 @@ export function ReceiptEditor({
       </section>
 
       <section>
-        <h2 className="text-lg font-bold tracking-[-0.02em]">{t.whatTitle}</h2>
+        <h2 className="text-base font-semibold tracking-[-0.01em]">{t.whatTitle}</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {Field({ k: 'vendor', label: t.vendor })}
           {Field({ k: 'amount', label: t.amount })}
@@ -273,15 +243,15 @@ export function ReceiptEditor({
         </div>
       </section>
 
-      <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-fill px-4 py-3.5 text-[0.9375rem] font-medium">
+      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm font-medium">
         <Icon name="flag" size={18} className="text-muted" />
         <span className="flex-1">{t.flagForCpa}</span>
         <input type="checkbox" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} className="size-5 accent-[var(--color-primary)]" />
       </label>
 
       {/* Save stays in reach on a phone: pinned above the tab bar while editing. */}
-      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-full bg-white/95 p-1.5 pl-1.5 shadow-[0_8px_32px_-8px_rgba(11,11,18,0.25)] ring-1 ring-border backdrop-blur sm:bottom-6">
-        <button onClick={save} disabled={busy} className="btn btn-primary px-8">{t.save}</button>
+      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-full bg-white/95 p-1.5 pl-1.5 shadow-[0_8px_32px_-8px_rgba(11,11,18,0.25)] ring-1 ring-border backdrop-blur sm:bottom-6 lg:static lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0 lg:backdrop-blur-none">
+        <button onClick={save} disabled={busy} className="btn btn-primary px-8 lg:px-5">{t.save}</button>
         <span aria-live="polite" className={`min-w-0 flex-1 truncate text-sm ${error ? 'text-error-600' : 'text-muted'}`}>
           {error ?? notice ?? ''}
         </span>
@@ -294,6 +264,42 @@ export function ReceiptEditor({
           {t.delete}
         </button>
       </div>
+      </div>
+
+      {/* Receipt photo: pinned beside the form on desktop, first on phone. */}
+      <aside className="order-first space-y-3 lg:sticky lg:top-10 lg:order-last lg:self-start">
+      {photoUrl ? (
+          <div className="rounded-xl border border-border p-2">
+            <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="flex justify-center" aria-label={`${t.photo} (full size)`}>
+              {receipt.photo_url?.toLowerCase().endsWith('.pdf') ? (
+                <iframe src={photoUrl} title={t.photo} className="pointer-events-none h-96 w-full rounded-lg bg-white" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoUrl} alt={t.photo} className="max-h-[28rem] rounded-lg object-contain" />
+              )}
+            </a>
+            <div className="mt-2 flex flex-wrap gap-2 p-1">
+              {downloadUrl && (
+                <a href={downloadUrl} className="btn btn-primary btn-sm"><Icon name="download" size={16} />Download</a>
+              )}
+              <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">Open full size</a>
+            </div>
+          </div>
+        ) : receipt.needs_receipt ? (
+          <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-warning-500 bg-warning-50 px-4 py-8 text-center text-[0.9375rem] font-semibold text-warning-700 transition-colors hover:bg-[#ffedc4]">
+            <input type="file" accept="image/*,.pdf" className="sr-only" onChange={upload} disabled={busy} />
+            <Icon name="camera" size={28} />
+            {t.uploadPrompt}
+          </label>
+        ) : (
+          <label className="btn btn-secondary btn-sm cursor-pointer">
+            <input type="file" accept="image/*,.pdf" className="sr-only" onChange={upload} disabled={busy} />
+            <Icon name="camera" size={16} />
+            {t.replacePhoto}
+          </label>
+        )}
+
+      </aside>
     </div>
   );
 }

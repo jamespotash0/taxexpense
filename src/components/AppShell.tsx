@@ -8,9 +8,9 @@ import { TallyMark } from '@/components/SiteHeader';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-app', display: 'swap' });
 
-type Tab = 'home' | 'cleanup' | 'review' | 'tax' | 'settings' | 'billing' | 'agency';
-// Sidebar footer group. Billing is desktop-only in nav; phones reach it from Settings (tab bar is full).
-const FOOTER: Tab[] = ['billing', 'settings'];
+type Tab = 'home' | 'cleanup' | 'review' | 'tax' | 'settings' | 'agency';
+// Sidebar footer group. Billing lives inside Settings (its own tab there).
+const FOOTER: Tab[] = ['settings'];
 
 interface NavCopy {
   home: string;
@@ -44,7 +44,6 @@ export function AppShell({
         { key: 'review', href: '/dashboard/review', icon: 'mail', label: 'Month-end review', short: 'Review' },
         { key: 'tax', href: '/dashboard/tax-season', icon: 'calendar', label: 'Tax season', short: 'Taxes' },
         ...(showAgency ? [{ key: 'agency' as Tab, href: '/agency', icon: 'building' as IconName, label: nav.agency }] : []),
-        { key: 'billing', href: '/settings/billing', icon: 'card', label: 'Plan & billing' },
         { key: 'settings', href: '/settings', icon: 'gear', label: nav.settings },
       ]
     : [];
@@ -104,7 +103,7 @@ export function AppShell({
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
         >
           <div className="mx-auto flex max-w-lg justify-around">
-            {tabs.filter((t) => t.key !== 'billing').map((t) => (
+            {tabs.map((t) => (
               <Link
                 key={t.key}
                 href={t.href}
