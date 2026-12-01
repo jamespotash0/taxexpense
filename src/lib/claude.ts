@@ -18,8 +18,9 @@ export function getClaude(): Anthropic {
 }
 
 // Model IDs. Keep in one place so a model bump is a single-line change.
-// HAIKU_MODEL env override lets us A/B claude-haiku-5-5 against 4.5 without a deploy-time code change.
-export const HAIKU_MODEL = optionalEnv('HAIKU_MODEL') ?? 'claude-haiku-4-5-20251001'; // receipt OCR / extraction
+// Haiku 5.5 (DEC-093; default matches prod since 2026-12-01). Runs at effort low via effortFor().
+// Set HAIKU_MODEL=claude-haiku-4-5-20251001 in Vercel to roll back without a deploy.
+export const HAIKU_MODEL = optionalEnv('HAIKU_MODEL') ?? 'claude-haiku-5-5'; // receipt OCR / extraction
 // Sonnet 5.5 (founder, 2026-11-25): $2/$10 vs 4.6's $3/$15. Runs at effort low via effortFor().
 // Set SONNET_MODEL=claude-sonnet-4-6 in Vercel to roll back without a deploy.
 export const SONNET_MODEL = optionalEnv('SONNET_MODEL') ?? 'claude-sonnet-5-5'; // categorization + conversation
