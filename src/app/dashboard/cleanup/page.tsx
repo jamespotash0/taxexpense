@@ -94,12 +94,11 @@ export default async function CleanupPage({
               ))}
             </nav>
           )}
-          {!withMemo && (
-            <Link href={`/dashboard/cleanup?year=${year}&memo=1`} className="btn btn-secondary btn-sm">
-              <Icon name="sparkle" size={15} />
-              Check memos too
-            </Link>
-          )}
+          {/* Plain <a> so a re-run always reloads and runs the memo review again. */}
+          <a href={`/dashboard/cleanup?year=${year}&memo=1`} className="btn btn-secondary btn-sm">
+            <Icon name="sparkle" size={15} />
+            {withMemo ? 'Re-run memo review' : 'Review memos'}
+          </a>
         </div>
       </div>
 

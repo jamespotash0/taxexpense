@@ -39,7 +39,7 @@ export function AppShell({
   // New tabs are English-only (DEC-122: Spanish localization paused).
   const tabs: { key: Tab; href: string; icon: IconName; label: string; short?: string }[] = nav
     ? [
-        { key: 'home', href: '/dashboard', icon: 'home', label: 'Activity' },
+        { key: 'home', href: '/dashboard', icon: 'activity', label: 'Activity' },
         { key: 'cleanup', href: '/dashboard/cleanup', icon: 'list', label: 'To do' },
         { key: 'review', href: '/dashboard/review', icon: 'mail', label: 'Month-end review', short: 'Review' },
         { key: 'tax', href: '/dashboard/tax-season', icon: 'calendar', label: 'Tax season', short: 'Taxes' },

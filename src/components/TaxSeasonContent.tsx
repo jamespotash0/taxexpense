@@ -4,6 +4,9 @@
 import { legalLink } from '@/components/LegalPage';
 import { upcomingDeadlines, niceDate, TOPIC_ANCHOR, type TaxGroup } from '@/lib/tax-deadlines';
 
+export const TAX_DISCLAIMER =
+  'Dates are for calendar-year filers; a date that lands on a weekend moves to the next business day. General information, not tax advice, and Tally doesn’t file or prepare returns. For your specific situation, consult a licensed tax professional.';
+
 export const TYPES: { group: TaxGroup; label: string }[] = [
   { group: 'individual', label: 'Sole prop or single-member LLC' },
   { group: 's_corp', label: 'S-corp' },
@@ -26,7 +29,7 @@ const IRS = {
   sba: { label: 'State business filing offices (SBA)', href: 'https://www.sba.gov/business-guide/launch-your-business/register-your-business' },
 } satisfies Record<string, Src>;
 
-function content(g: TaxGroup): { id: string; label: string; body: string; links: Src[] }[] {
+export function taxSeasonContent(g: TaxGroup): { id: string; label: string; body: string; links: Src[] }[] {
   const ret =
     g === 's_corp'
       ? {
@@ -108,7 +111,7 @@ export function TaxSeasonSections({ group }: { group: TaxGroup }) {
         </ul>
       </section>
 
-      {content(group).map((s) => (
+      {taxSeasonContent(group).map((s) => (
         <section key={s.id} id={s.id} className="scroll-mt-24 border-b border-black/[0.08] py-8">
           <h2 className="text-[1.3rem] font-normal tracking-[-0.015em]">{s.label}</h2>
           <p className="mt-3 max-w-[62ch] text-[1rem] leading-relaxed text-[#4a4d48]">{s.body}</p>
@@ -123,7 +126,7 @@ export function TaxSeasonSections({ group }: { group: TaxGroup }) {
       ))}
       </div>
       <p className="mt-10 text-[0.95rem] text-[#6f726d]">
-        Dates are for calendar-year filers; a date that lands on a weekend moves to the next business day. General information, not tax advice, and Tally doesn’t file or prepare returns. For your specific situation, consult a licensed tax professional.
+        {TAX_DISCLAIMER}
       </p>
     </>
   );

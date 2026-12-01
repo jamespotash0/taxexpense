@@ -21,6 +21,7 @@ const PATHS: Record<string, ReactNode> = {
   scale: <><path d="M12 4v16M7 20h10M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z" /></>,
   flag: <><path d="M5 21V4.5M5 4.5h11.5l-2 4 2 4H5" /></>,
   close: <><path d="M6 6l12 12M18 6 6 18" /></>,
+  activity: <><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></>,
   calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></>,
   list: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="m3.5 6.5 1.2 1.2 2-2.2M3.5 12l1.2 1.2 2-2.2M3.5 17.5l1.2 1.2 2-2.2" /></>,
