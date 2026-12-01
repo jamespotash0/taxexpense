@@ -161,7 +161,28 @@ export async function getPendingContext(userId: string, mode: 'text' | 'photo' =
     .order('created_at', { ascending: false })
     .limit(20); // ponytail: scan cap; a question buried under 20+ replies in 24h is treated as stale
   if (error) throw error;
-  return pickPendingContext(data ?? [], mode);
+  const pending = pickPendingContext(data ?? [], mode);
+  if (!pending || (pending.contextState !== 'awaiting_context' && pending.contextState !== 'awaiting_receipt')) return pending;
+  // Re-read the receipt: a dashboard edit may have answered the question since Penny asked it.
+  // receipt_id comes from this user's own conversation row, so it is already tenant-scoped.
+  const { data: receipt, error: rErr } = await getSupabaseAdmin()
+    .from('receipts')
+    .select('needs_receipt, photo_url, substantiation_missing_fields')
+    .eq('id', pending.receiptId)
+    .maybeSingle();
+  if (rErr) throw rErr;
+  return isQuestionStillOpen(pending.contextState, receipt) ? pending : null;
+}
+
+/** False once the receipt no longer needs what the question asked for (or was deleted). Pure. */
+export function isQuestionStillOpen(
+  state: ContextState,
+  receipt: { needs_receipt: boolean | null; photo_url: string | null; substantiation_missing_fields: string[] | null } | null,
+): boolean {
+  if (!receipt) return false;
+  if (state === 'awaiting_context') return (receipt.substantiation_missing_fields ?? []).length > 0;
+  if (state === 'awaiting_receipt') return Boolean(receipt.needs_receipt) && !receipt.photo_url;
+  return true;
 }
 
 /** The open question a TEXT answers: only the newest receipt-linked reply counts, so an answered

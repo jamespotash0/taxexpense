@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickPendingAmount, pickPendingChoice, pickPendingContext } from './conversations';
+import { isQuestionStillOpen, pickPendingAmount, pickPendingChoice, pickPendingContext } from './conversations';
 
 const flag = (at: string) => ({ context_state: 'awaiting_flag_choice', pending_data: { candidateIds: ['f1', 'f2'] }, created_at: at });
 const ctx = (at: string) => ({ context_state: 'awaiting_context_choice', pending_data: { candidateIds: ['c1', 'c2'], contextText: 'that hotel was for the conference' }, created_at: at });
@@ -51,4 +51,14 @@ test('pickPendingAmount: only the newest outbound counts', () => {
   const laterReply = { context_state: null, pending_data: null, created_at: '2026-11-26T14:58:27Z' };
   assert.equal(pickPendingAmount([ask, laterReply]), null);
   assert.equal(pickPendingAmount([]), null);
+});
+
+test('isQuestionStillOpen: a question answered on the dashboard closes', () => {
+  const r = { needs_receipt: true, photo_url: null, substantiation_missing_fields: ['attendees'] };
+  assert.equal(isQuestionStillOpen('awaiting_context', r), true);
+  assert.equal(isQuestionStillOpen('awaiting_context', { ...r, substantiation_missing_fields: [] }), false);
+  assert.equal(isQuestionStillOpen('awaiting_receipt', r), true);
+  assert.equal(isQuestionStillOpen('awaiting_receipt', { ...r, photo_url: 'x.jpg' }), false);
+  assert.equal(isQuestionStillOpen('awaiting_receipt', { ...r, needs_receipt: false }), false);
+  assert.equal(isQuestionStillOpen('awaiting_context', null), false);
 });
