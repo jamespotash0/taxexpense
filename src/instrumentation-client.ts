@@ -9,6 +9,13 @@ Sentry.init({
 
   enableLogs: true,
   debug: false,
+
+  // Crypto-wallet browser extensions inject into every page and reject with {code, message}
+  // objects ("wallet must has at least one account", code 4001). Not our code, no stack; drop them.
+  beforeSend(event) {
+    const serialized = JSON.stringify(event.extra?.__serialized__ ?? '');
+    return /wallet|ethereum|metamask|tronlink/i.test(serialized) ? null : event;
+  },
 });
 
 // Surfaces slow client-side navigations as Sentry transactions.
