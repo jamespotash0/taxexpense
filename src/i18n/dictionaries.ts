@@ -3,7 +3,7 @@
 import type { Locale } from './config';
 
 const en = {
-  nav: { login: 'Log in', getStarted: 'Get started', howItWorks: 'How it works', pricing: 'Pricing', beta: 'Private beta' },
+  nav: { login: 'Log in', getStarted: 'Get started', howItWorks: 'How it works', pricing: 'Pricing', beta: 'Private beta · US only' },
   // "What a missing record costs" (sourced facts only, no marketing stats; see JOURNAL).
   features: {
     heading: 'Your records, done before tax season.',
@@ -388,7 +388,7 @@ const en = {
 type Dict = typeof en;
 
 const es: Dict = {
-  nav: { login: 'Iniciar sesión', getStarted: 'Empezar', howItWorks: 'Cómo funciona', pricing: 'Precios', beta: 'Beta privada' },
+  nav: { login: 'Iniciar sesión', getStarted: 'Empezar', howItWorks: 'Cómo funciona', pricing: 'Precios', beta: 'Beta privada · solo EE. UU.' },
   features: {
     heading: 'Tus registros, listos antes de la temporada de impuestos.',
     sub: 'Tally ordena cada gasto en cuanto lo escribes, así abril es una descarga, no un fin de semana.',
