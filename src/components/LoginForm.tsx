@@ -46,6 +46,21 @@ export function LoginForm({ t }: { t: LoginCopy }) {
     return () => clearTimeout(id);
   }, [cooldown]);
 
+  // Android Chrome: read the code straight from the text (WebOTP, keyed on the "@tallywhy.com #123456"
+  // last line). iPhone gets the same one-tap fill from autoComplete="one-time-code". No-op elsewhere.
+  useEffect(() => {
+    if (phase !== 'code' || !('OTPCredential' in window)) return;
+    const ac = new AbortController();
+    navigator.credentials
+      .get({ otp: { transport: ['sms'] }, signal: ac.signal } as CredentialRequestOptions)
+      .then((cred) => {
+        const otp = (cred as unknown as { code?: string } | null)?.code;
+        if (otp) setCode(otp.replace(/\D/g, '').slice(0, 6));
+      })
+      .catch(() => {}); // dismissed or aborted: they type it
+    return () => ac.abort();
+  }, [phase]);
+
   async function requestCode(e?: React.FormEvent) {
     e?.preventDefault();
     const { ok } = await submit('/api/auth/request-code', {
