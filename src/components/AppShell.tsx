@@ -8,7 +8,9 @@ import { TallyMark } from '@/components/SiteHeader';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-app', display: 'swap' });
 
-type Tab = 'home' | 'cleanup' | 'review' | 'tax' | 'settings' | 'agency';
+type Tab = 'home' | 'cleanup' | 'review' | 'tax' | 'settings' | 'billing' | 'agency';
+// Sidebar footer group. Billing is desktop-only in nav; phones reach it from Settings (tab bar is full).
+const FOOTER: Tab[] = ['billing', 'settings'];
 
 interface NavCopy {
   home: string;
@@ -42,6 +44,7 @@ export function AppShell({
         { key: 'review', href: '/dashboard/review', icon: 'mail', label: 'Month-end review', short: 'Review' },
         { key: 'tax', href: '/dashboard/tax-season', icon: 'calendar', label: 'Tax season', short: 'Taxes' },
         ...(showAgency ? [{ key: 'agency' as Tab, href: '/agency', icon: 'building' as IconName, label: nav.agency }] : []),
+        { key: 'billing', href: '/settings/billing', icon: 'card', label: 'Plan & billing' },
         { key: 'settings', href: '/settings', icon: 'gear', label: nav.settings },
       ]
     : [];
@@ -70,12 +73,12 @@ export function AppShell({
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-[#fafaf8] px-3 py-5 lg:flex">
           <div className="px-3">{logo}</div>
           <nav aria-label="Primary" className="mt-8 flex flex-col gap-0.5">
-            {tabs.filter((t) => t.key !== 'settings').map((t) => (
+            {tabs.filter((t) => !FOOTER.includes(t.key)).map((t) => (
               <SideLink key={t.key} tab={t} active={active === t.key} />
             ))}
           </nav>
           <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
-            {tabs.filter((t) => t.key === 'settings').map((t) => (
+            {tabs.filter((t) => FOOTER.includes(t.key)).map((t) => (
               <SideLink key={t.key} tab={t} active={active === t.key} />
             ))}
             {logout}
@@ -101,7 +104,7 @@ export function AppShell({
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
         >
           <div className="mx-auto flex max-w-lg justify-around">
-            {tabs.map((t) => (
+            {tabs.filter((t) => t.key !== 'billing').map((t) => (
               <Link
                 key={t.key}
                 href={t.href}

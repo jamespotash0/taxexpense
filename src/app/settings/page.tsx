@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase';
 import { SettingsForm } from '@/components/SettingsForm';
 import { EmailAccountantButton } from '@/components/EmailAccountantButton';
 import { DeleteAccountButton } from '@/components/DeleteAccountButton';
-import { ManageBillingButton } from '@/components/ManageBillingButton';
+import Link from 'next/link';
 import { CoOwners } from '@/components/CoOwners';
 import { AppShell } from '@/components/AppShell';
 import { getUserAgencyIds } from '@/lib/agency';
@@ -42,13 +42,6 @@ export default async function SettingsPage() {
   ]);
   const isOwner = ownerId === user.id;
 
-  const billingLine =
-    entitlement.reason === 'active'
-      ? s.billingActive
-      : entitlement.reason === 'trialing'
-        ? fmt(entitlement.trialDaysLeft === 1 ? s.billingTrialOne : s.billingTrialOther, { days: entitlement.trialDaysLeft })
-        : s.billingLapsed;
-
   return (
     <AppShell nav={t.app.nav} active="settings" showAgency={agencyIds.length > 0} width="max-w-xl">
       <div className="flex items-start justify-between gap-4">
@@ -74,11 +67,10 @@ export default async function SettingsPage() {
         <EmailAccountantButton hasAccountantEmail={!!user.accountant_email} t={t.app.emailAccountant} />
       </Section>
 
-      {entitlement.reason !== 'beta' && (
-        <Section title={s.billing} body={billingLine}>
-          <ManageBillingButton t={t.app.billing} />
-        </Section>
-      )}
+      {/* Phones have no billing tab (tab bar is full), so link it here. */}
+      <Section title={s.billing}>
+        <Link href="/settings/billing" className="btn btn-secondary btn-sm">Plan & billing</Link>
+      </Section>
 
       {isOwner && (
         <section className="border-t border-border py-8">
