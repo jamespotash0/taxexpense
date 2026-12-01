@@ -2,7 +2,7 @@
 
 // Phone-OTP login (TSNAP-035/036). Two phases: phone → code. On success the
 // verify endpoint sets the session cookie; we navigate to returnTo/dashboard.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useFormSubmit } from '@/lib/use-form-submit';
 
@@ -38,14 +38,24 @@ export function LoginForm({ t }: { t: LoginCopy }) {
   const [phase, setPhase] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
+  const [cooldown, setCooldown] = useState(0); // seconds until "Send a new code" unlocks
 
-  async function requestCode(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  async function requestCode(e?: React.FormEvent) {
+    e?.preventDefault();
     const { ok } = await submit('/api/auth/request-code', {
       body: { phone_number: phone },
       errorMessage: t.errSend,
     });
-    if (ok) setPhase('code');
+    if (ok) {
+      setPhase('code');
+      setCooldown(30); // server also caps at 3 per 15 min (lib/auth)
+    }
   }
 
   async function verify(e: React.FormEvent) {
@@ -106,6 +116,14 @@ export function LoginForm({ t }: { t: LoginCopy }) {
             className={btn}
           >
             {busy ? t.verifying : t.verify}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setCode(''); requestCode(); }}
+            disabled={busy || cooldown > 0}
+            className="w-full py-2 text-[0.92rem] font-medium text-[#6f726d] hover:text-[#101210] disabled:opacity-50 disabled:hover:text-[#6f726d]"
+          >
+            {cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
           </button>
           <button
             type="button"

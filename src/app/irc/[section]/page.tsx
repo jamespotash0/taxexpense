@@ -1,7 +1,7 @@
 // Public IRC reference page (DEC-036). The "view in plain English" target for the §-link
 // Tally appends to every categorization SMS. Reads the same irc_summaries the AI cites, so the
 // explanation a user reads here is exactly what drove their categorization. Reference data only
-// (no user data, no auth). Recordkeeping, not tax advice — disclaimer shown.
+// (no user data). Logged-in users see it inside the app shell. Recordkeeping, not tax advice.
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -11,6 +11,9 @@ import { BackLink } from '@/components/BackLink';
 import { legalLink } from '@/components/LegalPage';
 import { getI18n } from '@/i18n/server';
 import { geist } from '@/app/fonts';
+import { getCurrentUser } from '@/lib/session';
+import { getUserAgencyIds } from '@/lib/agency';
+import { AppShell } from '@/components/AppShell';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +40,56 @@ export default async function IrcPage({ params }: { params: Promise<{ section: s
   ];
 
   const { t } = await getI18n();
+
+  // Logged in → the same content inside the app (sidebar shell, desktop layout).
+  const user = await getCurrentUser();
+  if (user) {
+    const agencyIds = await getUserAgencyIds(user.id);
+    return (
+      <AppShell nav={t.app.nav} showAgency={agencyIds.length > 0} width="max-w-6xl">
+        <span className="text-sm text-muted [&_a]:hover:text-foreground"><BackLink href="/dashboard" /></span>
+        <div className="mt-4">
+          <p className="num text-sm font-medium text-accent">IRC §{irc.section_id}</p>
+          <h1 className="mt-0.5 text-[1.75rem] font-semibold tracking-[-0.03em]">{irc.title}</h1>
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
+          <aside className="lg:sticky lg:top-10 lg:self-start">
+            <dl className="divide-y divide-border rounded-xl border border-border text-sm">
+              {irc.deduction_percentage != null && (
+                <div className="px-4 py-3">
+                  <dt className="text-muted">Typically deductible</dt>
+                  <dd className="num mt-0.5 text-xl font-semibold tracking-[-0.02em]">{irc.deduction_percentage}%</dd>
+                </div>
+              )}
+              <div className="px-4 py-3">
+                <dt className="text-muted">Section</dt>
+                <dd className="mt-0.5 font-medium">26 U.S.C. §{irc.section_id}</dd>
+              </div>
+              {irc.source_url && (
+                <div className="px-4 py-3">
+                  <a href={irc.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium underline decoration-black/15 underline-offset-[3px] hover:decoration-foreground">
+                    Read the statute
+                    <svg viewBox="0 0 12 12" className="size-3 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M4.5 2.5h5v5M9.5 2.5 3 9" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </a>
+                </div>
+              )}
+            </dl>
+          </aside>
+          <div className="min-w-0">
+            <div className="divide-y divide-border rounded-xl border border-border">
+              {sections.filter((x) => x.body).map((x) => (
+                <section key={x.label} className="px-5 py-5 sm:px-6">
+                  <h2 className="text-base font-semibold tracking-[-0.01em]">{x.label}</h2>
+                  <p className="mt-1.5 max-w-[68ch] text-[0.9375rem] leading-relaxed text-[#4a4d48]">{x.body}</p>
+                </section>
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-muted">Recordkeeping, not tax advice. For your specific situation, consult a licensed tax professional.</p>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <div className={`${geist.className} min-h-screen bg-white text-[#101210] antialiased selection:bg-[#fdecea]`}>
