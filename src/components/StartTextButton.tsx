@@ -5,6 +5,7 @@
 // registers it via /api/hero-optin, then opens Messages. One step either way.
 
 import { useState } from 'react';
+import { FIRST_TOUCH_KEY } from '@/components/TrafficSource';
 
 type Props = {
   register: boolean;
@@ -45,10 +46,23 @@ export function StartTextButton({ register, number, smsHref, t }: Props) {
     e.preventDefault();
     setBusy(true);
     setError(false);
+    // Block non-US numbers here (an international 10-digit local number looks like +1 otherwise).
+    // The check's area-code data is ~300KB, so it loads on submit, not with the page.
+    const { typedUsPhone } = await import('@/lib/phone-us');
+    if (!typedUsPhone(phone)) {
+      setBusy(false);
+      return setError(true);
+    }
+    let source: string | null = null;
+    try {
+      source = localStorage.getItem(FIRST_TOUCH_KEY);
+    } catch {
+      /* storage blocked */
+    }
     const res = await fetch('/api/hero-optin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone_number: phone }),
+      body: JSON.stringify({ phone_number: phone, source }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return setError(true);

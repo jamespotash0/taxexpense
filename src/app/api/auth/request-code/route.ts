@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseBody, jsonError, serverError } from '@/lib/api';
-import { normalizeToE164 } from '@/lib/phone';
+import { typedUsPhone } from '@/lib/phone-us';
 import { requestCode } from '@/lib/auth';
 import { getUserByPhone } from '@/lib/users';
 import { sendSms } from '@/lib/twilio';
@@ -25,7 +25,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const body = await parseBody(req, Body);
   if (body instanceof NextResponse) return body;
 
-  const phone = normalizeToE164(body.phone_number);
+  const phone = typedUsPhone(body.phone_number);
   if (!phone) return jsonError('invalid_phone', 400);
 
   try {

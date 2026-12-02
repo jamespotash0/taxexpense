@@ -34,3 +34,12 @@ test('normalizeToE164 rejects non-US numbers (toll-fraud guard)', () => {
   assert.equal(normalizeToE164('+33123456789'), null); // France
   assert.equal(normalizeToE164('447911123456'), null); // UK without +
 });
+
+test('typedUsPhone rejects 10-digit numbers with unassigned US area codes (international local numbers)', async () => {
+  const { typedUsPhone } = await import('./phone-us');
+  assert.equal(typedUsPhone('8981234808'), null); // 898 unassigned
+  assert.equal(typedUsPhone('0661234991'), null); // area codes never start with 0
+  assert.equal(typedUsPhone('9671234534'), null); // 967 unassigned
+  assert.equal(typedUsPhone('(415) 555-2671'), '+14155552671');
+  assert.equal(typedUsPhone('787 555 1676'), '+17875551676'); // Puerto Rico is +1
+});

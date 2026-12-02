@@ -63,3 +63,12 @@ test('over-long source is capped to 60 chars', () => {
   assert.ok(row);
   assert.equal(row!.source!.length, 60);
 });
+
+test('cleanSource: lowercases, strips www., caps, and falls back to direct', async () => {
+  const { cleanSource } = await import('./signup-attribution');
+  assert.equal(cleanSource('ProductHunt'), 'producthunt');
+  assert.equal(cleanSource('www.producthunt.com'), 'producthunt.com');
+  assert.equal(cleanSource('  '), 'direct');
+  assert.equal(cleanSource(null), 'direct');
+  assert.equal(cleanSource('x'.repeat(80)).length, 60);
+});
