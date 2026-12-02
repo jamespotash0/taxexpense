@@ -3,6 +3,7 @@
 // All access via service-role admin client (users/orgs are not orgTable-scoped on
 // creation since we don't yet know the org).
 
+import { signupSourceFor } from './signup-attribution';
 import { getSupabaseAdmin } from './supabase';
 import { log } from './log';
 import { maskPhone } from './log';
@@ -97,8 +98,9 @@ export async function getOrCreateUserByPhone(
     return null;
   }
 
-  // 1. Create the organization with a fresh trial (DEC-021 hybrid paywall).
-  const org = await createTrialOrg();
+  // 1. Create the organization with a fresh trial (DEC-021 hybrid paywall). In parallel, look up
+  // where this number came from if it used the /start form (DEC-126; null = texted us directly).
+  const [org, signupSource] = await Promise.all([createTrialOrg(), signupSourceFor(phoneE164)]);
 
   // 2. Create the user in that org. First inbound SMS = TCPA consent timestamp.
   const { data: user, error: userErr } = await admin
@@ -109,6 +111,8 @@ export async function getOrCreateUserByPhone(
       onboarding_completed: false,
       onboarding_step: 0,
       sms_consent_at: new Date().toISOString(),
+      // Only set when an intent exists, which means migration 0040 (and this column) is in place.
+      ...(signupSource ? { signup_source: signupSource } : {}),
     })
     .select('*')
     .single();

@@ -7,6 +7,7 @@
 import { useEffect } from 'react';
 
 const SESSION_KEY = 'tally_traffic_recorded';
+export const FIRST_TOUCH_KEY = 'tally_first_touch';
 
 export function TrafficSource({ locale }: { locale?: string }) {
   useEffect(() => {
@@ -26,6 +27,15 @@ export function TrafficSource({ locale }: { locale?: string }) {
         }
       }
       if (!source && !externalRef) return; // direct / no attribution → nothing to record
+
+      // First touch, kept for the /start form so a signup carries its channel (DEC-126).
+      try {
+        if (!localStorage.getItem(FIRST_TOUCH_KEY)) {
+          localStorage.setItem(FIRST_TOUCH_KEY, source || new URL(referrer).hostname);
+        }
+      } catch {
+        /* storage blocked → signup is just unattributed */
+      }
 
       // Mark BEFORE sending so a re-render (incl. StrictMode's double-invoke) can't double-fire.
       sessionStorage.setItem(SESSION_KEY, '1');

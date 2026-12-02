@@ -10,6 +10,7 @@ import { formatUsPhone } from '@/lib/phone';
 import { publicSmsNumber, isLinq } from '@/lib/env';
 import { StartTextButton } from '@/components/StartTextButton';
 import { AuthSplit } from '@/components/AuthSplit';
+import { TrafficSource } from '@/components/TrafficSource';
 
 export const metadata = { title: 'Get started' };
 
@@ -38,6 +39,8 @@ export default async function StartPage() {
       <h1 className="text-balance text-[clamp(2.2rem,4vw,3rem)] font-medium leading-[1.05] tracking-[-0.04em]">{o.startTitle}</h1>
       <p className="mt-4 text-pretty text-[1.05rem] leading-[1.5] text-[#4a4d48]">{register ? o.startSubRegister : o.startSub}</p>
 
+      {/* Visitors who land here straight from a launch link still get a channel (DEC-126). */}
+      <TrafficSource />
       <StartTextButton
         register={register}
         number={number}

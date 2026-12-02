@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requireUser, parseBody, jsonError, serverError } from '@/lib/api';
 import { getOrgOwnerId, inviteToOrg } from '@/lib/users';
 import { getOrgEntitlement } from '@/lib/subscription';
-import { normalizeToE164 } from '@/lib/phone';
+import { typedUsPhone } from '@/lib/phone-us';
 
 const Body = z.object({ phone: z.string().min(7).max(25) });
 
@@ -27,7 +27,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const body = await parseBody(req, Body);
   if (body instanceof NextResponse) return body;
 
-  const phone = normalizeToE164(body.phone);
+  const phone = typedUsPhone(body.phone);
   if (!phone) return jsonError('invalid_phone', 400);
   if (phone === user.phone_number) return jsonError('cannot_invite_self', 400);
 

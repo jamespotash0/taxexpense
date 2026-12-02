@@ -5,14 +5,16 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseBody, jsonError, serverError } from '@/lib/api';
-import { normalizeToE164 } from '@/lib/phone';
+import { typedUsPhone } from '@/lib/phone-us';
+import { recordSignupIntent } from '@/lib/signup-attribution';
 import { sendSms } from '@/lib/twilio';
 import { publicSmsNumber, isLinq } from '@/lib/env';
 import { addLinqContact } from '@/lib/linq';
 import { createRateLimiter, getClientIp, isOverQuota } from '@/lib/rate-limit';
 import { log, maskPhone } from '@/lib/log';
 
-const Body = z.object({ phone_number: z.string().min(7).max(20) });
+// source: first-touch channel the browser remembered (TrafficSource), e.g. 'producthunt'.
+const Body = z.object({ phone_number: z.string().min(7).max(20), source: z.string().max(120).nullish() });
 
 // Durable limits (shared across instances, migration 0035), the DEC-027 re-enable gate: a phone
 // can be opted in at most twice a day (no texting a stranger over and over), and a global daily
@@ -31,12 +33,15 @@ export async function POST(req: Request): Promise<NextResponse> {
   const body = await parseBody(req, Body);
   if (body instanceof NextResponse) return body;
 
-  const phone = normalizeToE164(body.phone_number);
+  const phone = typedUsPhone(body.phone_number);
   if (!phone) return jsonError('invalid_phone', 400);
 
   if ((await isOverQuota(`optin:${phone}`, PER_PHONE_PER_DAY, DAY_MS)) || (await isOverQuota('optin:all', GLOBAL_PER_DAY, DAY_MS))) {
     return jsonError('rate_limited', 429);
   }
+
+  // Who tried to sign up, and from where (DEC-126). Best-effort: never blocks the opt-in.
+  await recordSignupIntent(phone, body.source);
 
   // Opt-in confirmation. Must stay aligned with the registered A2P 10DLC campaign's declared
   // opt-in message: brand name + recurring-automated disclosure + HELP + STOP.
