@@ -10,6 +10,10 @@ Sentry.init({
   enableLogs: true,
   debug: false,
 
+  // Scripts injected by in-app browsers/extensions (e.g. app:///executors/200.js reading 'M_ID'
+  // on Product Hunt traffic). Not our bundles, which all live under /_next/.
+  denyUrls: [/^app:\/\/\/executors\//],
+
   // Crypto-wallet browser extensions inject into every page and reject with {code, message}
   // objects ("wallet must has at least one account", code 4001). Not our code, no stack; drop them.
   beforeSend(event) {
